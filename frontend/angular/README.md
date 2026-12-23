@@ -7,7 +7,7 @@ Features: browse/search/filter movies, add and edit movies, log viewings in the 
 
 ## Development
 
-Requirements: Node.js 20.19+ (Angular 22 would need Node 22+), the backend running on http://localhost:5080.
+Requirements: Node.js 24 (npm 11, as used in CI and Docker), the backend running on http://localhost:5080.
 
 ```bash
 npm install
