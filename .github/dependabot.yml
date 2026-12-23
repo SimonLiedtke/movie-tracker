@@ -4,3 +4,8 @@ updates:
     directory: "frontend/angular" # Location of package manifests
     schedule:
       interval: "weekly"
+    groups:
+      # The Angular packages pin each other to the same version, so they have to be updated together.
+      angular:
+        patterns:
+          - "@angular/*"
