@@ -1,7 +1,7 @@
 # The whole app in one image: the API, which also serves the built Angular app.
 # Used by docker-compose.yml and by Render (render.yaml). Build context: the repository root.
 
-FROM node:22-alpine AS frontend
+FROM node:24-alpine AS frontend
 WORKDIR /src
 COPY frontend/angular/package.json frontend/angular/package-lock.json ./
 RUN npm ci
