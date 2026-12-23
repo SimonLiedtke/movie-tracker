@@ -13,6 +13,14 @@ export function parseTags(text: string): string[] {
     .filter((tag) => tag !== '');
 }
 
+/** The tags of the filter in a URL, in their stored form, so that they match those of the server. */
+export function filterTags(values: readonly string[] = []): string[] | undefined {
+  const tags = values
+    .map((tag) => tag.trim().replace(/\s+/g, ' ').toLowerCase())
+    .filter((tag) => tag !== '');
+  return tags.length ? [...new Set(tags)].sort() : undefined;
+}
+
 /** The tags as the text of a tags field. */
 export function formatTags(tags: readonly string[]): string {
   return tags.join(', ');

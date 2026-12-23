@@ -107,6 +107,11 @@ function createDiaryApi(http: Http) {
       );
     },
 
+    /** The different tags in the diary, alphabetically: what the tag filter can offer. */
+    tags(): Promise<string[]> {
+      return body(http.get<string[]>(`${BASE}/diary-entries/tags`));
+    },
+
     get(id: string): Promise<DiaryEntry> {
       return body(http.get<DiaryEntry>(`${BASE}/diary-entries/${id}`));
     },
@@ -154,7 +159,7 @@ function createWatchlistApi(http: Http) {
             runtimeFrom,
             runtimeTo,
             search: search?.trim(),
-            tag: tag?.trim(),
+            tag,
           }),
         }),
       );

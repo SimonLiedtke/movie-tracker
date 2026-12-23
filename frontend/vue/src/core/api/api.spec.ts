@@ -76,10 +76,10 @@ describe('API clients', () => {
 
   it('filters the watchlist and the diary by tag', async () => {
     const api = createApi(createHttp());
-    const watchlist = api.watchlist.list({ tag: ' horror ' });
-    const diary = api.diary.list({ tag: 'horror' });
+    const watchlist = api.watchlist.list({ tag: ['horror', 'cinema'] });
+    const diary = api.diary.list({ tag: ['horror'] });
 
-    backend.expectOne('/api/watchlist?tag=horror').flush({});
+    backend.expectOne('/api/watchlist?tag=horror&tag=cinema').flush({});
     backend.expectOne('/api/diary-entries?tag=horror').flush({});
     await Promise.all([watchlist, diary]);
   });
