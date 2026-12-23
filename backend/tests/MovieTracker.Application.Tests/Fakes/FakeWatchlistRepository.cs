@@ -59,7 +59,7 @@ public sealed class FakeWatchlistRepository(FakeMovieRepository movies) : IWatch
         var searchMatches = string.IsNullOrWhiteSpace(filter.Search)
             || movie.Title.Contains(filter.Search.Trim(), StringComparison.OrdinalIgnoreCase)
             || (movie.OriginalTitle?.Contains(filter.Search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false);
-        var tagMatches = filter.Tag is null || item.Tags.Contains(filter.Tag);
+        var tagMatches = filter.Tags is null or { Count: 0 } || item.Tags.Any(filter.Tags.Contains);
         return searchMatches && tagMatches && genresMatch && releasedFromMatches && releasedToMatches && addedFromMatches && addedToMatches
             && runtimeFromMatches && runtimeToMatches;
     }

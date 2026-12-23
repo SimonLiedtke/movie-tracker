@@ -31,6 +31,10 @@ public sealed class DiaryService(
         return await diary.ListForMovieAsync(userId, movieId, cancellationToken);
     }
 
+    /// <summary>The different tags in the user's diary, alphabetically: what the tag filter can offer.</summary>
+    public Task<IReadOnlyList<string>> ListTagsAsync(Guid userId, CancellationToken cancellationToken) =>
+        diary.ListTagsAsync(userId, cancellationToken);
+
     public Task<DiaryEntryView?> GetAsync(Guid userId, Guid entryId, CancellationToken cancellationToken) =>
         diary.GetAsync(userId, entryId, cancellationToken);
 

@@ -311,7 +311,7 @@ paths:
         - name: movieId
           in: query
           schema: { type: string, format: uuid }
-        - $ref: '#/components/parameters/Tag'
+        - $ref: '#/components/parameters/TagFilter'
         - name: ratingFrom
           in: query
           description: |
@@ -359,6 +359,21 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  /api/diary-entries/tags:
+    get:
+      tags: [Diary]
+      operationId: listDiaryEntryTags
+      summary: List the tags in the diary
+      description: The different tags of the user's diary entries, alphabetically. The frontends offer them in the tag filter.
+      responses:
+        '200':
+          description: The tags (normalized), none if no entry has one
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
 
   /api/diary-entries/{entryId}:
     parameters:
@@ -418,7 +433,7 @@ paths:
         With `addedFrom` and/or `addedTo`, only items added to the watchlist in this period are listed.
         With `runtimeFrom` and/or `runtimeTo`, only movies of this length in minutes are listed.
         With `search`, only movies with this text in their title or original title are listed.
-        With `tag`, only items with this tag are listed.
+        With `tag`, only items with any of these tags are listed.
         All filters apply together.
         `totalCount` counts the matching items only; `unfilteredCount` all items.
       parameters:
@@ -475,7 +490,7 @@ paths:
           in: query
           description: Only movies whose title or original title contains this text (any case; blank means no search).
           schema: { type: string, maxLength: 200 }
-        - $ref: '#/components/parameters/Tag'
+        - $ref: '#/components/parameters/TagFilter'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
@@ -491,7 +506,7 @@ paths:
       tags: [Watchlist]
       operationId: listWatchlistTags
       summary: List the tags on the watchlist
-      description: The different tags of the user's watchlist items, alphabetically. The frontends suggest them in the tag filter.
+      description: The different tags of the user's watchlist items, alphabetically. The frontends offer them in the tag filter.
       responses:
         '200':
           description: The tags (normalized), none if no item has one
@@ -642,11 +657,17 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    Tag:
+    TagFilter:
       name: tag
       in: query
-      description: Only items with this tag (case does not matter; blank means no filter).
-      schema: { type: string, maxLength: 50 }
+      description: |
+        Only items with any of these tags; repeat the parameter to select several (`tag=cinema&tag=horror`).
+        Case does not matter, and blank values are ignored.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items: { type: string, maxLength: 50 }
     Page:
       name: page
       in: query

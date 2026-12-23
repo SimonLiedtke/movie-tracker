@@ -12,6 +12,9 @@ public interface IDiaryRepository
     /// <summary>Newest first.</summary>
     Task<IReadOnlyList<DiaryEntryView>> ListForMovieAsync(Guid userId, Guid movieId, CancellationToken cancellationToken);
 
+    /// <summary>The different tags of the user's entries, alphabetically.</summary>
+    Task<IReadOnlyList<string>> ListTagsAsync(Guid userId, CancellationToken cancellationToken);
+
     Task<DiaryEntryView?> GetAsync(Guid userId, Guid entryId, CancellationToken cancellationToken);
 
     /// <summary>For changing the entry: changes are saved with <see cref="IUnitOfWork"/>.</summary>

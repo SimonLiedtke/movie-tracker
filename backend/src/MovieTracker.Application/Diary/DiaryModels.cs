@@ -14,15 +14,15 @@ public sealed record DiaryEntryView(
     IReadOnlyList<string> Tags,
     DateTimeOffset CreatedAt);
 
-/// <summary>Only entries watched in the range (both ends included) and, if set, of this movie, with this tag and rated in the range.</summary>
-/// <param name="Tag">A tag in its normalized form (<see cref="Domain.Tags.TagList"/>); null: no restriction.</param>
+/// <summary>Only entries watched in the range (both ends included) and, if set, of this movie, with any of these tags and rated in the range.</summary>
+/// <param name="Tags">Entries with any of these tags, in their normalized form (<see cref="Domain.Tags.TagList"/>); null or empty: no restriction.</param>
 /// <param name="RatingFrom">Entries rated at least this. Entries without a rating do not match.</param>
 /// <param name="RatingTo">Entries rated at most this. Entries without a rating do not match.</param>
 public sealed record DiaryFilter(
     DateOnly? From,
     DateOnly? To,
     Guid? MovieId,
-    string? Tag = null,
+    IReadOnlyList<string>? Tags = null,
     Rating? RatingFrom = null,
     Rating? RatingTo = null);
 
