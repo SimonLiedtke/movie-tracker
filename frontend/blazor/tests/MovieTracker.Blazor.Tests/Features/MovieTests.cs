@@ -328,7 +328,7 @@ public class MoviePickerTests : AppTest
         var app = await OpenDiaryFormAsync();
         Search(app, "m");
 
-        app.Find("#movie").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
+        await app.Find("#movie").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
 
         Assert.Empty(app.FindAll(".dropdown.is-active"));
     }
