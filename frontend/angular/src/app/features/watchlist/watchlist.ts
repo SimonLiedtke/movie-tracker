@@ -30,7 +30,9 @@ import { Poster } from '../../shared/poster';
 import {
   MAX_TAGS,
   MAX_TAG_LENGTH,
+  TagFilter,
   Tags,
+  filterTags,
   formatTags,
   parseTags,
   tagsError,
@@ -115,7 +117,7 @@ function parseQuery(params: ParamMap): WatchlistQuery {
     runtimeTo: parseMinutes(params.get('runtimeTo')),
     // Not trimmed: the field shows the URL's value, and trimming would eat spaces while typing.
     search: params.get('search')?.trim() ? params.get('search')! : undefined,
-    tag: params.get('tag')?.trim() || undefined,
+    tag: filterTags(params.getAll('tag')),
     page: Number(params.get('page')) || 1,
     pageSize: PAGE_SIZE,
   };
@@ -123,7 +125,7 @@ function parseQuery(params: ParamMap): WatchlistQuery {
 
 @Component({
   selector: 'app-watchlist',
-  imports: [RouterLink, Poster, Pagination, ErrorNotification, MoviePicker, Tags],
+  imports: [RouterLink, Poster, Pagination, ErrorNotification, MoviePicker, Tags, TagFilter],
   templateUrl: './watchlist.html',
 })
 export class Watchlist {
@@ -140,17 +142,19 @@ export class Watchlist {
       .pipe(catchError(() => of([]))),
     { initialValue: [] },
   );
-  /** The tags on the watchlist, which the tag filter suggests. Without them, the filter just has no suggestions. */
+  private readonly reloadTags = new Subject<void>();
+  /** The tags on the watchlist. If they cannot be loaded, only those of the items shown are offered. */
   private readonly knownTags = toSignal(
-    this.watchlistApi.tags().pipe(catchError(() => of([] as string[]))),
+    this.reloadTags.pipe(
+      startWith(undefined),
+      switchMap(() => this.watchlistApi.tags().pipe(catchError(() => of([] as string[])))),
+    ),
     { initialValue: [] as string[] },
   );
-  /** The known tags, and those of the items shown, which may be newer. Alphabetically. */
-  protected readonly tagSuggestions = computed(() =>
-    [
-      ...new Set([...this.knownTags(), ...(this.result()?.items ?? []).flatMap((i) => i.tags)]),
-    ].sort(),
-  );
+  /** What the tag filter offers: the known tags, and those of the items shown, which may be newer. */
+  protected readonly availableTags = computed(() => [
+    ...new Set([...this.knownTags(), ...(this.result()?.items ?? []).flatMap((i) => i.tags)]),
+  ]);
   protected readonly query = toSignal(this.route.queryParamMap.pipe(map(parseQuery)), {
     requireSync: true,
   });
@@ -190,7 +194,7 @@ export class Watchlist {
       : undefined;
     return [
       search ? `matching "${search.trim()}"` : undefined,
-      tag ? `tagged "${tag}"` : undefined,
+      tag ? `tagged ${tag.map((t) => `"${t}"`).join(' or ')}` : undefined,
       genreText,
       describeRuntime(runtimeFrom, runtimeTo),
       describePeriod('released', releasedFrom, releasedTo),
@@ -283,8 +287,8 @@ export class Watchlist {
     this.searchInput.next(value);
   }
 
-  protected onTag(value: string): void {
-    this.updateFilter({ tag: value.trim() || undefined });
+  protected onTags(tags: string[]): void {
+    this.updateFilter({ tag: tags.length ? tags : undefined });
   }
 
   protected onRuntime(key: 'runtimeFrom' | 'runtimeTo', value: string): void {
@@ -368,6 +372,7 @@ export class Watchlist {
       next: (updated) => {
         this.saving.set(false);
         this.editing.set(null);
+        this.reloadTags.next();
         this.result.update(
           (result) =>
             result && {
@@ -385,7 +390,10 @@ export class Watchlist {
 
   protected remove(item: WatchlistItem): void {
     this.watchlistApi.remove(item.movie.id).subscribe({
-      next: () => this.reload.next(),
+      next: () => {
+        this.reload.next();
+        this.reloadTags.next();
+      },
       error: (error) => this.error.set(toApiError(error)),
     });
   }

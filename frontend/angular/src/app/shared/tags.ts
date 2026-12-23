@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 /** The server accepts at most this many different tags per entry, each at most this long. */
@@ -14,6 +14,14 @@ export function parseTags(text: string): string[] {
     .split(',')
     .map((tag) => tag.trim())
     .filter((tag) => tag !== '');
+}
+
+/** The tags of the filter in a URL, in their stored form, so that they match those of the server. */
+export function filterTags(values: readonly string[]): string[] | undefined {
+  const tags = values
+    .map((tag) => tag.trim().replace(/\s+/g, ' ').toLowerCase())
+    .filter((tag) => tag !== '');
+  return tags.length ? [...new Set(tags)].sort() : undefined;
 }
 
 /** The tags as the text of a tags field. */
@@ -43,8 +51,8 @@ export function tagsError(text: string): string | null {
       @for (tag of tags(); track tag) {
         <a
           class="tag"
-          [class.is-info]="tag === active()"
-          [class.is-light]="tag !== active()"
+          [class.is-info]="active()?.includes(tag)"
+          [class.is-light]="!active()?.includes(tag)"
           [routerLink]="route()"
           [queryParams]="{ tag: tag, page: null }"
           queryParamsHandling="merge"
@@ -60,6 +68,49 @@ export class Tags {
   readonly tags = input.required<readonly string[]>();
   /** The route of the list that the tags filter, e.g. "/diary". */
   readonly route = input.required<string>();
-  /** The tag the list is filtered by now, if any. */
-  readonly active = input<string | null>();
+  /** The tags the list is filtered by now, if any. */
+  readonly active = input<readonly string[]>();
+}
+
+/** The tag filter of a list: every tag there is, each of which can be selected or deselected. */
+@Component({
+  selector: 'app-tag-filter',
+  template: `<div class="field">
+    <span class="label" id="tag-filter-label">Tags</span>
+    @if (options().length) {
+      <div class="buttons are-small mb-0" role="group" aria-labelledby="tag-filter-label">
+        @for (tag of options(); track tag) {
+          <button
+            type="button"
+            class="button"
+            [class.is-link]="selected().includes(tag)"
+            [attr.aria-pressed]="selected().includes(tag)"
+            (click)="toggle(tag)"
+          >
+            {{ tag }}
+          </button>
+        }
+      </div>
+    } @else {
+      <p class="is-size-7 has-text-grey">No tags yet.</p>
+    }
+  </div>`,
+})
+export class TagFilter {
+  /** The tags to choose from. */
+  readonly tags = input.required<readonly string[]>();
+  readonly selected = input.required<readonly string[]>();
+  readonly selectedChange = output<string[]>();
+
+  /** A selected tag is offered even if nothing has it (any more), so that it can be deselected. */
+  protected readonly options = computed(() =>
+    [...new Set([...this.tags(), ...this.selected()])].sort(),
+  );
+
+  protected toggle(tag: string): void {
+    const selected = this.selected();
+    this.selectedChange.emit(
+      selected.includes(tag) ? selected.filter((t) => t !== tag) : [...selected, tag].sort(),
+    );
+  }
 }

@@ -107,8 +107,8 @@ export interface DiaryQuery {
   from?: string;
   to?: string;
   movieId?: string;
-  /** Only entries with this tag (case does not matter). */
-  tag?: string;
+  /** Only entries with any of these tags (case does not matter). */
+  tag?: string[];
   /** Only entries rated at least this, in half stars (1-10). Unrated entries do not match. */
   ratingFrom?: number;
   /** Only entries rated at most this, in half stars (1-10). Unrated entries do not match. */
@@ -190,8 +190,8 @@ export interface WatchlistQuery extends PageQuery {
   runtimeTo?: number;
   /** Only movies whose title or original title contains this text. */
   search?: string;
-  /** Only movies with this tag (case does not matter). */
-  tag?: string;
+  /** Only items with any of these tags (case does not matter). */
+  tag?: string[];
 }
 
 export interface User {

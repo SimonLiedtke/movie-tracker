@@ -99,6 +99,11 @@ export class DiaryApi {
     });
   }
 
+  /** The different tags in the diary, alphabetically: what the tag filter can offer. */
+  tags(): Observable<string[]> {
+    return this.http.get<string[]>(`${BASE}/diary-entries/tags`);
+  }
+
   get(id: string): Observable<DiaryEntry> {
     return this.http.get<DiaryEntry>(`${BASE}/diary-entries/${id}`);
   }
@@ -146,7 +151,7 @@ export class WatchlistApi {
         runtimeFrom,
         runtimeTo,
         search: search?.trim(),
-        tag: tag?.trim(),
+        tag,
       }),
     });
   }
