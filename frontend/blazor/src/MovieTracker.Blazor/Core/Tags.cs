@@ -47,6 +47,31 @@ public static partial class Tags
         return different.Count > MaxTags ? $"At most {MaxTags} different tags are allowed." : null;
     }
 
+    /// <summary>
+    /// The existing tags that could complete the last tag in the text of a tags field: those containing what is
+    /// typed, the ones starting with it first. Tags that are already in the field are left out.
+    /// </summary>
+    public static IReadOnlyList<string> Suggest(string text, IEnumerable<string> known)
+    {
+        var parts = text.Split(',').Select(Normalize).ToList();
+        var typed = parts[^1];
+        var entered = parts.SkipLast(1).ToHashSet();
+        return known
+            .Where(tag => !entered.Contains(tag) && tag != typed && tag.Contains(typed, StringComparison.Ordinal))
+            .OrderBy(tag => tag.StartsWith(typed, StringComparison.Ordinal) ? 0 : 1)
+            .ToList();
+    }
+
+    /// <summary>The text of a tags field with its last tag replaced by the picked one, ready for the next.</summary>
+    public static string Complete(string text, string tag)
+    {
+        var before = text.Split(',').SkipLast(1).Select(part => part.Trim()).Where(part => part != "");
+        return Format(before.Append(tag)) + ", ";
+    }
+
+    /// <summary>A tag as the server stores it.</summary>
+    private static string Normalize(string tag) => Whitespace().Replace(tag.Trim(), " ").ToLowerInvariant();
+
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
 }

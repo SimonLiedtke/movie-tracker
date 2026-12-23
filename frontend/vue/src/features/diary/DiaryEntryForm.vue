@@ -7,6 +7,7 @@ import type { DiaryEntryRequest, MovieRef } from '../../core/api/models';
 import { todayIso } from '../../shared/dates';
 import ErrorNotification from '../../shared/ErrorNotification.vue';
 import MoviePicker from '../../shared/MoviePicker.vue';
+import TagInput from '../../shared/TagInput.vue';
 import { RATING_OPTIONS } from '../../shared/rating-format';
 import { formatTags, parseTags, tagsError } from '../../shared/tags';
 
@@ -23,6 +24,8 @@ const api = useApi();
 const today = todayIso();
 const movie = ref<MovieRef | null>(null);
 const movieTouched = ref(false);
+/** The tags of the diary and the watchlist, to suggest while typing. */
+const knownTags = ref<string[]>([]);
 const loading = ref(false);
 const saving = ref(false);
 const error = ref<ApiError | null>(null);
@@ -70,6 +73,18 @@ watch(
   },
   { immediate: true },
 );
+
+async function loadTags(): Promise<void> {
+  // Without them there is just nothing to suggest, so a failure is not reported.
+  const none = (): string[] => [];
+  const [diary, watchlist] = await Promise.all([
+    api.diary.tags().catch(none),
+    api.watchlist.tags().catch(none),
+  ]);
+  knownTags.value = [...new Set([...diary, ...watchlist])].sort();
+}
+
+void loadTags();
 
 async function loadEntry(id: string): Promise<void> {
   loading.value = true;
@@ -209,19 +224,13 @@ async function save(): Promise<void> {
 
     <div class="field">
       <label class="label" for="tags">Tags</label>
-      <div class="control">
-        <input
-          id="tags"
-          v-model="form.tags"
-          class="input"
-          type="text"
-          autocomplete="off"
-          placeholder="e.g. cinema, date night"
-          :class="{ 'is-danger': isInvalid('tags') }"
-          @input="touched.tags = true"
-          @blur="touched.tags = true"
-        />
-      </div>
+      <TagInput
+        v-model="form.tags"
+        input-id="tags"
+        :known="knownTags"
+        :invalid="isInvalid('tags')"
+        @touched="touched.tags = true"
+      />
       <p v-if="isInvalid('tags')" class="help is-danger">{{ tagsError(form.tags) }}</p>
       <p v-else class="help">
         Separated by commas.

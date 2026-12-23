@@ -7,12 +7,14 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { DiaryApi, MoviesApi } from '../../core/api/api';
+import { catchError, forkJoin, of } from 'rxjs';
+import { DiaryApi, MoviesApi, WatchlistApi } from '../../core/api/api';
 import { ApiError, toApiError } from '../../core/api/api-error';
 import { DiaryEntryRequest, MovieRef } from '../../core/api/models';
 import { todayIso } from '../../shared/dates';
 import { ErrorNotification } from '../../shared/error-notification';
 import { MoviePicker } from '../../shared/movie-picker';
+import { TagInput } from '../../shared/tag-input';
 import { RATING_OPTIONS } from '../../shared/rating';
 import { MAX_TAGS, MAX_TAG_LENGTH, formatTags, parseTags, tagsError } from '../../shared/tags';
 
@@ -24,13 +26,14 @@ function tagsValidator(control: AbstractControl<string>): ValidationErrors | nul
 
 @Component({
   selector: 'app-diary-entry-form',
-  imports: [ReactiveFormsModule, RouterLink, ErrorNotification, MoviePicker],
+  imports: [ReactiveFormsModule, RouterLink, ErrorNotification, MoviePicker, TagInput],
   templateUrl: './diary-entry-form.html',
 })
 export class DiaryEntryForm {
   private readonly router = inject(Router);
   private readonly diaryApi = inject(DiaryApi);
   private readonly moviesApi = inject(MoviesApi);
+  private readonly watchlistApi = inject(WatchlistApi);
 
   /** Route parameter; not set when logging a new viewing. */
   readonly id = input<string>();
@@ -43,6 +46,8 @@ export class DiaryEntryForm {
   protected readonly maxTagLength = MAX_TAG_LENGTH;
   protected readonly movie = signal<MovieRef | null>(null);
   protected readonly movieTouched = signal(false);
+  /** The tags of the diary and the watchlist, to suggest while typing. */
+  protected readonly knownTags = signal<string[]>([]);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal<ApiError | null>(null);
@@ -57,6 +62,7 @@ export class DiaryEntryForm {
   });
 
   constructor() {
+    this.loadTags();
     effect(() => {
       const id = this.id();
       const movieId = this.movieId();
@@ -109,6 +115,17 @@ export class DiaryEntryForm {
   protected cancelLink(): unknown[] {
     const movie = this.movie();
     return this.movieId() && movie ? ['/movies', movie.id] : ['/diary'];
+  }
+
+  private loadTags(): void {
+    // Without them there is just nothing to suggest, so a failure is not reported.
+    const none = () => of<string[]>([]);
+    forkJoin([
+      this.diaryApi.tags().pipe(catchError(none)),
+      this.watchlistApi.tags().pipe(catchError(none)),
+    ]).subscribe(([diary, watchlist]) =>
+      this.knownTags.set([...new Set([...diary, ...watchlist])].sort()),
+    );
   }
 
   private loadEntry(id: string): void {
