@@ -39,19 +39,28 @@ describe('DiaryList', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  async function open(url = '/diary') {
-    return mountRoute(
+  /** Opens the page and answers the request for the tags of the filter. */
+  async function open(url = '/diary', knownTags: string[] = []) {
+    const opened = await mountRoute(
       url,
       { path: '/diary', component: DiaryList, props: diaryListProps },
       { api: createApi(createHttp()) },
     );
+    backend.expectOne('/api/diary-entries/tags').flush(knownTags);
+    await flushPromises();
+    return opened;
   }
 
   const diaryRequest = (query: string) => backend.expectOne(`/api/diary-entries?${query}`);
   const text = (page: VueWrapper) => page.text().replace(/\s+/g, ' ');
 
-  async function openWith(entries: DiaryEntry[], url = '/diary', query = 'page=1&pageSize=25') {
-    const opened = await open(url);
+  async function openWith(
+    entries: DiaryEntry[],
+    url = '/diary',
+    query = 'page=1&pageSize=25',
+    knownTags: string[] = [],
+  ) {
+    const opened = await open(url, knownTags);
     diaryRequest(query).flush(paged(entries));
     await flushPromises();
     return opened;
@@ -134,19 +143,71 @@ describe('DiaryList', () => {
       expect(rows[1].find('.tags').exists()).toBe(false);
     });
 
-    it('filters by the tag in the URL, highlights it and says so when nothing matches', async () => {
+    const tagButtons = (page: VueWrapper) =>
+      page.findAll('[aria-labelledby=tag-filter-label] button');
+    const tagButton = (page: VueWrapper, tag: string) =>
+      tagButtons(page).find((button) => button.text() === tag)!;
+    const selected = (page: VueWrapper) =>
+      tagButtons(page)
+        .filter((button) => button.attributes('aria-pressed') === 'true')
+        .map((button) => button.text());
+
+    it('offers every tag of the diary in the tag filter', async () => {
+      const { page } = await openWith(TAGGED, '/diary', 'page=1&pageSize=25', ['cinema', 'later']);
+
+      expect(tagButtons(page).map((button) => button.text())).toEqual(['cinema', 'later']);
+      expect(selected(page)).toEqual([]);
+    });
+
+    it('says that there are no tags if the diary has none', async () => {
+      const { page } = await openWith(ENTRIES);
+
+      expect(tagButtons(page)).toHaveLength(0);
+      expect(text(page)).toContain('No tags yet.');
+    });
+
+    it('filters by the tags in the URL, highlights them and says so when nothing matches', async () => {
       const { page } = await openWith(
         [],
-        '/diary?tag=horror&page=1',
-        'tag=horror&page=1&pageSize=25',
+        '/diary?tag=Horror&tag=gone&page=1',
+        'tag=gone&tag=horror&page=1&pageSize=25',
+        ['horror'],
       );
 
-      expect(page.get<HTMLInputElement>('#tag').element.value).toBe('horror');
+      // A selected tag that no entry has is offered too, so that it can be deselected.
+      expect(selected(page)).toEqual(['gone', 'horror']);
       expect(text(page)).toContain('No diary entries for this filter.');
       expect(page.findAll('button').map((button) => button.text())).toContain('Clear');
     });
 
-    it('highlights the tag of the filter', async () => {
+    it('lists what has any of the selected tags, or all of them', async () => {
+      const { page, router } = await openWith(
+        ENTRIES,
+        '/diary?tag=cinema&tag=horror',
+        'tag=cinema&tag=horror&page=1&pageSize=25',
+        ['cinema', 'horror'],
+      );
+      const match = (label: string) =>
+        page
+          .findAll('[aria-labelledby=tag-match-label] button')
+          .find((button) => button.text() === label)!;
+      expect(match('Any of them').attributes('aria-pressed')).toBe('true');
+
+      await match('All of them').trigger('click');
+      await flushPromises();
+      diaryRequest('tag=cinema&tag=horror&page=1&pageSize=25&tagMatch=all').flush(paged([]));
+      await flushPromises();
+      expect(match('All of them').attributes('aria-pressed')).toBe('true');
+      expect(router.currentRoute.value.query['tagMatch']).toBe('all');
+
+      await match('Any of them').trigger('click');
+      await flushPromises();
+      diaryRequest('tag=cinema&tag=horror&page=1&pageSize=25').flush(paged(ENTRIES));
+      await flushPromises();
+      expect(router.currentRoute.value.query['tagMatch']).toBeUndefined();
+    });
+
+    it('highlights the tags of the filter', async () => {
       const { page } = await openWith(TAGGED, '/diary?tag=horror', 'tag=horror&page=1&pageSize=25');
 
       const [cinema, horror] = page.findAll('tbody .tags a');
@@ -154,15 +215,27 @@ describe('DiaryList', () => {
       expect(horror.classes()).not.toContain('is-light');
     });
 
-    it('filters by the tag that is typed, starting again at the first page', async () => {
-      const { page, router } = await openWith(ENTRIES, '/diary?page=3', 'page=3&pageSize=25');
+    it('selects and deselects several tags, starting again at the first page', async () => {
+      const { page, router } = await openWith(ENTRIES, '/diary?page=3', 'page=3&pageSize=25', [
+        'cinema',
+        'horror',
+      ]);
 
-      await page.get('#tag').setValue(' horror ');
-      await flushPromises();
+      async function click(tag: string, query: string) {
+        await tagButton(page, tag).trigger('click');
+        await flushPromises();
+        diaryRequest(`${query}page=1&pageSize=25`).flush(paged([ENTRIES[0]]));
+        await flushPromises();
+      }
 
-      expect(router.currentRoute.value.query).toEqual({ tag: 'horror' });
-      diaryRequest('tag=horror&page=1&pageSize=25').flush(paged([ENTRIES[0]]));
-      await flushPromises();
+      await click('horror', 'tag=horror&');
+      await click('cinema', 'tag=cinema&tag=horror&');
+      expect(router.currentRoute.value.query).toEqual({ tag: ['cinema', 'horror'] });
+      expect(selected(page)).toEqual(['cinema', 'horror']);
+
+      await click('cinema', 'tag=horror&');
+      await click('horror', '');
+      expect(router.currentRoute.value.query).toEqual({});
     });
   });
 
@@ -309,6 +382,7 @@ describe('DiaryList', () => {
     request.flush(null, { status: 204, statusText: 'No Content' });
     await flushPromises();
 
+    backend.expectOne('/api/diary-entries/tags').flush([]);
     diaryRequest('page=1&pageSize=25').flush(paged(ENTRIES.slice(1)));
     await flushPromises();
     expect(text(page)).toContain('2 entries');
@@ -348,6 +422,7 @@ describe('DiaryList', () => {
       .expectOne('/api/diary-entries/e1')
       .flush(null, { status: 204, statusText: 'No Content' });
     await flushPromises();
+    backend.expectOne('/api/diary-entries/tags').flush([]);
     // 50 entries are left: two pages. The third one is empty.
     diaryRequest('page=3&pageSize=25').flush(paged([], { page: 3, totalCount: 50 }));
     await flushPromises();

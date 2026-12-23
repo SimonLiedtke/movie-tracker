@@ -143,10 +143,14 @@ describe('API services', () => {
   });
 
   it('filters the watchlist and the diary by tag', () => {
-    TestBed.inject(WatchlistApi).list({ tag: ' horror ' }).subscribe();
-    TestBed.inject(DiaryApi).list({ tag: 'horror' }).subscribe();
+    TestBed.inject(WatchlistApi)
+      .list({ tag: ['horror', 'cinema'] })
+      .subscribe();
+    TestBed.inject(DiaryApi)
+      .list({ tag: ['horror'] })
+      .subscribe();
 
-    http.expectOne('/api/watchlist?tag=horror').flush({});
+    http.expectOne('/api/watchlist?tag=horror&tag=cinema').flush({});
     http.expectOne('/api/diary-entries?tag=horror').flush({});
   });
 

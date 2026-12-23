@@ -99,12 +99,21 @@ function createMoviesApi(http: Http) {
 
 function createDiaryApi(http: Http) {
   return {
-    list(query: DiaryQuery = {}): Promise<PagedResponse<DiaryEntry>> {
+    list({ tagMatch, ...query }: DiaryQuery = {}): Promise<PagedResponse<DiaryEntry>> {
       return body(
         http.get<PagedResponse<DiaryEntry>>(`${BASE}/diary-entries`, {
-          params: toSearchParams(query),
+          params: toSearchParams({
+            ...query,
+            // The match mode means nothing without tags.
+            tagMatch: query.tag?.length ? tagMatch : undefined,
+          }),
         }),
       );
+    },
+
+    /** The different tags in the diary, alphabetically: what the tag filter can offer. */
+    tags(): Promise<string[]> {
+      return body(http.get<string[]>(`${BASE}/diary-entries/tags`));
     },
 
     get(id: string): Promise<DiaryEntry> {
@@ -138,6 +147,7 @@ function createWatchlistApi(http: Http) {
       runtimeTo,
       search,
       tag,
+      tagMatch,
       ...paging
     }: WatchlistQuery = {}): Promise<WatchlistPage> {
       const filtered = genreIds !== undefined && genreIds.length > 0;
@@ -154,7 +164,8 @@ function createWatchlistApi(http: Http) {
             runtimeFrom,
             runtimeTo,
             search: search?.trim(),
-            tag: tag?.trim(),
+            tag,
+            tagMatch: tag?.length ? tagMatch : undefined,
           }),
         }),
       );

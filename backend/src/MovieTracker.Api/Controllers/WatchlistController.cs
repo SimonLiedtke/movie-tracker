@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using MovieTracker.Api.Auth;
 using MovieTracker.Api.Contracts;
+using MovieTracker.Application;
 using MovieTracker.Application.Watchlist;
 using MovieTracker.Domain.Tags;
 
@@ -21,8 +22,8 @@ public sealed class WatchlistController(WatchlistService watchlist) : Controller
     /// <paramref name="addedTo"/>, only items added in this period (both ends included, UTC days).
     /// With <paramref name="runtimeFrom"/> and <paramref name="runtimeTo"/>, only movies that are this many minutes
     /// long (both ends included); movies without a runtime are left out. With <paramref name="search"/>, only movies
-    /// whose title or original title contains the text. With <paramref name="tag"/>, only items with this tag
-    /// (case does not matter).
+    /// whose title or original title contains the text. With <paramref name="tag"/> (repeatable), only items with any
+    /// (<c>tagMatch=any</c>, the default) or all (<c>tagMatch=all</c>) of these tags (case does not matter).
     /// </summary>
     [HttpGet(Name = "listWatchlist")]
     [ProducesResponseType<WatchlistPageResponse>(StatusCodes.Status200OK)]
@@ -37,7 +38,8 @@ public sealed class WatchlistController(WatchlistService watchlist) : Controller
         [FromQuery, Range(1, 1500)] int? runtimeFrom = null,
         [FromQuery, Range(1, 1500)] int? runtimeTo = null,
         [FromQuery, StringLength(200)] string? search = null,
-        [FromQuery, StringLength(TagList.MaxTagLength)] string? tag = null,
+        [FromQuery, TagFilter] string[]? tag = null,
+        [FromQuery, AllowedValues("any", "all")] string tagMatch = "any",
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
         [FromQuery, Range(1, 100)] int pageSize = 20,
         CancellationToken cancellationToken = default)
@@ -70,7 +72,8 @@ public sealed class WatchlistController(WatchlistService watchlist) : Controller
             runtimeFrom,
             runtimeTo,
             search,
-            TagList.NormalizeTag(tag) is { Length: > 0 } normalizedTag ? normalizedTag : null);
+            TagList.Normalize(tag),
+            tagMatch == "all" ? TagMatch.All : TagMatch.Any);
         var result = await watchlist.ListAsync(User.GetUserId(), filter, page, pageSize, cancellationToken);
         return result.ToResponse();
     }

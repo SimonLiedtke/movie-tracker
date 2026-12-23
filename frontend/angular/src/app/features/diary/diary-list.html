@@ -89,27 +89,20 @@
         </div>
       </div>
     </div>
-    <div class="column is-half-mobile is-3-tablet">
-      <div class="field">
-        <label class="label" for="tag">Tag</label>
-        <div class="control">
-          <input
-            id="tag"
-            class="input"
-            type="text"
-            autocomplete="off"
-            [value]="query().tag ?? ''"
-            (change)="onFilter('tag', $any($event.target).value.trim())"
-          />
-        </div>
-      </div>
-    </div>
     @if (hasFilter()) {
       <div class="column is-narrow">
         <button class="button is-light" (click)="clearFilters()">Clear</button>
       </div>
     }
   </div>
+  <app-tag-filter
+    [tags]="knownTags()"
+    [selected]="query().tag ?? []"
+    (selectedChange)="onTags($event)"
+    items="entries"
+    [match]="query().tagMatch ?? 'any'"
+    (matchChange)="onTagMatch($event)"
+  />
 </div>
 
 <app-error-notification [error]="error()" (dismiss)="error.set(null)" />

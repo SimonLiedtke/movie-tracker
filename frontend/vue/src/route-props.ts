@@ -35,7 +35,8 @@ export const movieFormProps = (route: RouteLocationNormalized) => ({
 export const diaryListProps = (route: RouteLocationNormalized) => ({
   from: queryString(route.query['from']),
   to: queryString(route.query['to']),
-  tag: queryString(route.query['tag']),
+  tag: queryStrings(route.query['tag']),
+  tagMatch: queryString(route.query['tagMatch']),
   ratingFrom: queryString(route.query['ratingFrom']),
   ratingTo: queryString(route.query['ratingTo']),
   page: queryString(route.query['page']),
@@ -58,7 +59,8 @@ export const watchlistProps = (route: RouteLocationNormalized) => ({
   runtimeFrom: queryString(route.query['runtimeFrom']),
   runtimeTo: queryString(route.query['runtimeTo']),
   search: queryString(route.query['search']),
-  tag: queryString(route.query['tag']),
+  tag: queryStrings(route.query['tag']),
+  tagMatch: queryString(route.query['tagMatch']),
   page: queryString(route.query['page']),
 });
 

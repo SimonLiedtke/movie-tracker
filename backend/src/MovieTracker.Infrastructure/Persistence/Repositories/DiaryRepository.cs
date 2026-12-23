@@ -30,9 +30,11 @@ internal sealed class DiaryRepository(MovieTrackerDbContext db) : IDiaryReposito
             entries = entries.Where(entry => entry.MovieId == movieId);
         }
 
-        if (filter.Tag is { } tag)
+        if (filter.Tags is { Count: > 0 } tags)
         {
-            entries = entries.Where(entry => entry.Tags.Contains(tag));
+            entries = filter.TagMatch == TagMatch.All
+                ? entries.Where(entry => tags.All(tag => entry.Tags.Contains(tag)))
+                : entries.Where(entry => entry.Tags.Any(tag => tags.Contains(tag)));
         }
 
         if (filter.RatingFrom is not null || filter.RatingTo is not null)
@@ -68,6 +70,14 @@ internal sealed class DiaryRepository(MovieTrackerDbContext db) : IDiaryReposito
 
         return rows.Select(row => row.ToModel()).ToList();
     }
+
+    public async Task<IReadOnlyList<string>> ListTagsAsync(Guid userId, CancellationToken cancellationToken) =>
+        await OwnEntries(userId)
+            .AsNoTracking()
+            .SelectMany(entry => entry.Tags)
+            .Distinct()
+            .OrderBy(tag => tag)
+            .ToListAsync(cancellationToken);
 
     public async Task<DiaryEntryView?> GetAsync(Guid userId, Guid entryId, CancellationToken cancellationToken)
     {

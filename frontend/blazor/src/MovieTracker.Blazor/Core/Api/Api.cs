@@ -102,12 +102,16 @@ public sealed class DiaryApi(ApiClient client)
                 ("to", query.To),
                 ("movieId", query.MovieId),
                 ("tag", query.Tag),
+                ("tagMatch", query.Tag is { Count: > 0 } && query.TagMatch == TagMatch.All ? "all" : null),
                 ("ratingFrom", query.RatingFrom),
                 ("ratingTo", query.RatingTo),
                 ("page", query.Page),
                 ("pageSize", query.PageSize)),
             ApiJson.Default.PagedResponseDiaryEntry);
     }
+
+    /// <summary>The different tags in the diary, alphabetically: what the tag filter can offer.</summary>
+    public Task<string[]> TagsAsync() => client.GetAsync("/api/diary-entries/tags", ApiJson.Default.StringArray);
 
     public Task<DiaryEntry> GetAsync(Guid id) => client.GetAsync($"/api/diary-entries/{id}", ApiJson.Default.DiaryEntry);
 
@@ -140,7 +144,8 @@ public sealed class WatchlistApi(ApiClient client)
                 ("runtimeFrom", query.RuntimeFrom),
                 ("runtimeTo", query.RuntimeTo),
                 ("search", query.Search?.Trim()),
-                ("tag", query.Tag?.Trim())),
+                ("tag", query.Tag),
+                ("tagMatch", query.Tag is { Count: > 0 } && query.TagMatch == TagMatch.All ? "all" : null)),
             ApiJson.Default.WatchlistPage);
     }
 

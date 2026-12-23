@@ -3,6 +3,7 @@ using System.Net.Mime;
 using Microsoft.AspNetCore.Mvc;
 using MovieTracker.Api.Auth;
 using MovieTracker.Api.Contracts;
+using MovieTracker.Application;
 using MovieTracker.Application.Diary;
 using MovieTracker.Domain.Diary;
 using MovieTracker.Domain.Tags;
@@ -15,7 +16,8 @@ namespace MovieTracker.Api.Controllers;
 public sealed class DiaryEntriesController(DiaryService diary) : ControllerBase
 {
     /// <summary>
-    /// With <paramref name="tag"/>, only entries with this tag (case does not matter). With <paramref name="ratingFrom"/>
+    /// With <paramref name="tag"/> (repeatable), only entries with any (<c>tagMatch=any</c>, the default) or all
+    /// (<c>tagMatch=all</c>) of these tags (case does not matter). With <paramref name="ratingFrom"/>
     /// and/or <paramref name="ratingTo"/> (in half stars), only entries rated in this range; unrated entries are left out.
     /// </summary>
     [HttpGet(Name = "listDiaryEntries")]
@@ -25,7 +27,8 @@ public sealed class DiaryEntriesController(DiaryService diary) : ControllerBase
         [FromQuery(Name = "from")] DateOnly? fromDate,
         [FromQuery(Name = "to")] DateOnly? toDate,
         [FromQuery] Guid? movieId,
-        [FromQuery, StringLength(TagList.MaxTagLength)] string? tag = null,
+        [FromQuery, TagFilter] string[]? tag = null,
+        [FromQuery, AllowedValues("any", "all")] string tagMatch = "any",
         [FromQuery, Range(Rating.MinHalfStars, Rating.MaxHalfStars)] int? ratingFrom = null,
         [FromQuery, Range(Rating.MinHalfStars, Rating.MaxHalfStars)] int? ratingTo = null,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
@@ -48,12 +51,19 @@ public sealed class DiaryEntriesController(DiaryService diary) : ControllerBase
             fromDate,
             toDate,
             movieId,
-            ToFilterTag(tag),
+            TagList.Normalize(tag),
             ratingFrom is { } lowest ? new Rating(lowest) : null,
-            ratingTo is { } highest ? new Rating(highest) : null);
+            ratingTo is { } highest ? new Rating(highest) : null,
+            tagMatch == "all" ? TagMatch.All : TagMatch.Any);
         var result = await diary.ListAsync(User.GetUserId(), filter, page, pageSize, cancellationToken);
         return result.ToResponse(entry => entry.ToResponse());
     }
+
+    /// <summary>The different tags in the diary, alphabetically: what the tag filter can offer.</summary>
+    [HttpGet("tags", Name = "listDiaryEntryTags")]
+    [ProducesResponseType<IReadOnlyList<string>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<string>>> ListDiaryEntryTags(CancellationToken cancellationToken) =>
+        Ok(await diary.ListTagsAsync(User.GetUserId(), cancellationToken));
 
     [HttpGet("{entryId:guid}", Name = "getDiaryEntry")]
     [ProducesResponseType<DiaryEntryResponse>(StatusCodes.Status200OK)]
@@ -115,9 +125,6 @@ public sealed class DiaryEntriesController(DiaryService diary) : ControllerBase
 
         return NoContent();
     }
-
-    /// <summary>The tag in its stored form; null if there is none to look for.</summary>
-    private static string? ToFilterTag(string? tag) => TagList.NormalizeTag(tag) is { Length: > 0 } normalized ? normalized : null;
 
     private ActionResult Failure(SaveDiaryEntryStatus status, DiaryEntryRequest request)
     {

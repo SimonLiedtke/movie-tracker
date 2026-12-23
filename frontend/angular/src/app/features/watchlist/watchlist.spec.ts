@@ -846,56 +846,90 @@ describe('Watchlist genre filter', () => {
       expect(page().querySelectorAll('article:nth-of-type(2) app-tags a')).toHaveLength(0);
     });
 
-    it('suggests the tags of the watchlist in the tag filter, with those of the items shown', async () => {
+    const tagButtons = () => buttons('tag-filter-label');
+    const offeredTags = () => tagButtons().map((b) => b.textContent!.trim());
+    const selectedTags = () =>
+      tagButtons()
+        .filter((b) => b.getAttribute('aria-pressed') === 'true')
+        .map((b) => b.textContent!.trim());
+
+    it('offers every tag of the watchlist in the tag filter, with those of the items shown', async () => {
       await open('/watchlist', '', paged([{ ...TAGGED, tags: ['horror', 'new tag'] }]), [
         'weekend',
         'horror',
       ]);
 
-      const field = page().querySelector('#tag') as HTMLInputElement;
-      expect(field.getAttribute('list')).toBe('tag-suggestions');
-      const options = Array.from(page().querySelectorAll('#tag-suggestions option')).map(
-        (o) => (o as HTMLOptionElement).value,
-      );
-      expect(options).toEqual(['horror', 'new tag', 'weekend']);
+      expect(offeredTags()).toEqual(['horror', 'new tag', 'weekend']);
+      expect(selectedTags()).toEqual([]);
     });
 
-    it('has no suggestions if the tags cannot be loaded', async () => {
+    it('says that there are no tags if the watchlist has none', async () => {
+      await open();
+
+      expect(tagButtons()).toHaveLength(0);
+      expect(text()).toContain('No tags yet.');
+    });
+
+    it('still shows the watchlist if the tags cannot be loaded', async () => {
       await harness.navigateByUrl('/watchlist', Watchlist);
       http.expectOne('/api/genres').flush(GENRES);
       http.expectOne('/api/watchlist/tags').error(new ProgressEvent('error'));
       listRequest().flush(paged([ALIEN]));
       await harness.fixture.whenStable();
 
-      expect(page().querySelectorAll('#tag-suggestions option')).toHaveLength(0);
+      expect(tagButtons()).toHaveLength(0);
       expect(titles()).toEqual(['Alien']);
     });
 
-    it('filters by the tag in the URL, and says so', async () => {
-      await open('/watchlist?tag=weekend', '&tag=weekend', paged([TAGGED], { unfilteredCount: 5 }));
+    it('filters by the tags in the URL, and says so', async () => {
+      await open(
+        '/watchlist?tag=Weekend&tag=later',
+        '&tag=later&tag=weekend',
+        paged([TAGGED], { unfilteredCount: 5 }),
+      );
 
-      expect(text()).toContain('1 of 5 movies to watch tagged "weekend"');
-      expect((page().querySelector('#tag') as HTMLInputElement).value).toBe('weekend');
+      expect(text()).toContain('1 of 5 movies to watch tagged "later" or "weekend"');
+      expect(selectedTags()).toEqual(['later', 'weekend']);
       const highlighted = page().querySelector('article app-tags a:not(.is-light)');
       expect(highlighted?.textContent!.trim()).toBe('weekend');
     });
 
-    it('filters by the tag that is typed, and clears it with the filter', async () => {
-      await open();
+    it('selects several tags, deselects one, and clears them with the filter', async () => {
+      await open('/watchlist', '', paged([TAGGED]), ['horror', 'weekend']);
+      const tag = (name: string) => buttonLabelled('tag-filter-label', name);
 
-      const input = page().querySelector('#tag') as HTMLInputElement;
-      input.value = ' Weekend ';
-      input.dispatchEvent(new Event('change'));
-      await harness.fixture.whenStable();
-      expect(url()).toBe('/watchlist?tag=Weekend');
-      listRequest('&tag=Weekend').flush(paged([TAGGED], { unfilteredCount: 2 }));
-      await harness.fixture.whenStable();
+      await click(tag('weekend'), '/watchlist?tag=weekend', '&tag=weekend', paged([TAGGED]));
+      await click(
+        tag('horror'),
+        '/watchlist?tag=horror&tag=weekend',
+        '&tag=horror&tag=weekend',
+        paged([TAGGED]),
+      );
+      expect(selectedTags()).toEqual(['horror', 'weekend']);
+      await click(tag('weekend'), '/watchlist?tag=horror', '&tag=horror', paged([TAGGED]));
 
       const clear = Array.from(page().querySelectorAll('button')).find(
         (b) => b.textContent!.trim() === 'Clear filter',
       )!;
       await click(clear, '/watchlist', '', paged([ALIEN, HEAT]));
-      expect(input.value).toBe('');
+      expect(selectedTags()).toEqual([]);
+    });
+
+    it('lists what has all of the selected tags, and says so', async () => {
+      await open(
+        '/watchlist?tag=horror&tag=weekend',
+        '&tag=horror&tag=weekend',
+        paged([TAGGED], { unfilteredCount: 5 }),
+      );
+
+      await click(
+        buttonLabelled('tag-match-label', 'All of them'),
+        '/watchlist?tag=horror&tag=weekend&tagMatch=all',
+        '&tag=horror&tag=weekend&tagMatch=all',
+        paged([TAGGED], { unfilteredCount: 5 }),
+      );
+
+      expect(text()).toContain('tagged "horror" and "weekend"');
     });
 
     it('edits the note and the tags together', async () => {
@@ -916,7 +950,9 @@ describe('Watchlist genre filter', () => {
       expect(request.request.method).toBe('PUT');
       expect(request.request.body).toEqual({ note: 'With Bob', tags: ['weekend', 'Date Night'] });
       request.flush({ ...TAGGED, note: 'With Bob', tags: ['date night', 'weekend'] });
+      http.expectOne('/api/watchlist/tags').flush(['date night', 'weekend']);
       await harness.fixture.whenStable();
+      expect(offeredTags()).toEqual(['date night', 'weekend']);
 
       expect(page().querySelector('form')).toBeNull();
       expect(text()).toContain('With Bob');
@@ -937,6 +973,7 @@ describe('Watchlist genre filter', () => {
       const request = http.expectOne('/api/watchlist/m1');
       expect(request.request.body).toEqual({ note: 'Classic', tags: ['horror', 'weekend'] });
       request.flush({ ...TAGGED, note: 'Classic' });
+      http.expectOne('/api/watchlist/tags').flush(['horror', 'weekend']);
     });
 
     it('does not save tags that the server would refuse', async () => {

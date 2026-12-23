@@ -173,7 +173,8 @@ public class WatchlistTests : AppTest
         app.Find("#released-to").Change("1989-11-03");
         app.Find("#added-from").Change("2026-01-01");
         app.Find("#added-to").Change("2026-02-01");
-        app.Find("#tag").Change(" weekend ");
+        app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("[aria-labelledby=tag-filter-label] button")));
+        app.FindAll("[aria-labelledby=tag-filter-label] button").Single(b => b.TextContent.Trim() == "weekend").Click();
 
         Assert.Equal(
             "/watchlist?runtimeFrom=90&runtimeTo=120&releasedFrom=1979-05-25&releasedTo=1989-11-03&addedFrom=2026-01-01&addedTo=2026-02-01&tag=weekend",
@@ -185,11 +186,28 @@ public class WatchlistTests : AppTest
     }
 
     [Fact]
-    public async Task The_tag_field_suggests_the_known_tags_and_the_tags_shown()
+    public async Task The_tag_filter_offers_the_known_tags_and_the_tags_shown_and_selects_several()
     {
         var app = await OpenAsync();
+        IReadOnlyList<AngleSharp.Dom.IElement> Buttons() => app.FindAll("[aria-labelledby=tag-filter-label] button");
+        app.WaitForAssertion(() => Assert.Equal(["classic", "date night", "weekend"], Buttons().Select(b => b.TextContent.Trim())));
 
-        app.WaitForAssertion(() => Assert.Equal(["classic", "date night", "weekend"], app.FindAll("#tag-suggestions option").Select(o => o.GetAttribute("value"))));
+        Buttons()[2].Click();
+        Buttons()[0].Click();
+
+        Assert.Equal("/watchlist?tag=classic&tag=weekend", CurrentUrl);
+        Assert.Equal(["true", "false", "true"], Buttons().Select(b => b.GetAttribute("aria-pressed")));
+        app.WaitForAssertion(() => Assert.Equal(
+            "?page=1&pageSize=20&tag=classic&tag=weekend", Backend.Last(HttpMethod.Get, "/api/watchlist").Query));
+        app.WaitForAssertion(() => Assert.Contains("tagged \"classic\" or \"weekend\"", Count(app)));
+
+        app.FindAll("[aria-labelledby=tag-match-label] button")[1].Click();
+        Assert.Equal("/watchlist?tag=classic&tag=weekend&tagMatch=all", CurrentUrl);
+        app.WaitForAssertion(() => Assert.Contains("tagged \"classic\" and \"weekend\"", Count(app)));
+        app.WaitForAssertion(() => Assert.EndsWith("&tagMatch=all", Backend.Last(HttpMethod.Get, "/api/watchlist").Query));
+
+        Buttons()[0].Click();
+        Assert.Equal("/watchlist?tagMatch=all&tag=weekend", CurrentUrl);
     }
 
     [Fact]

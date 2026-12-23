@@ -7,6 +7,7 @@ import type {
   Genre,
   GenreMatch,
   MovieRef,
+  TagMatch,
   WatchlistItem,
   WatchlistPage,
   WatchlistQuery,
@@ -17,8 +18,9 @@ import MoviePicker from '../../shared/MoviePicker.vue';
 import Pagination from '../../shared/Pagination.vue';
 import Poster from '../../shared/Poster.vue';
 import { mergeQuery } from '../../shared/query';
+import TagFilter from '../../shared/TagFilter.vue';
 import TagList from '../../shared/TagList.vue';
-import { formatTags, parseTags, tagsError } from '../../shared/tags';
+import { filterTags, formatTags, parseTags, tagsError } from '../../shared/tags';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -49,7 +51,8 @@ const props = defineProps<{
   runtimeFrom?: string;
   runtimeTo?: string;
   search?: string;
-  tag?: string;
+  tag?: string[];
+  tagMatch?: string;
   page?: string;
 }>();
 
@@ -74,7 +77,8 @@ const query = computed<WatchlistQuery>(() => ({
   runtimeTo: minutes(props.runtimeTo),
   // Not trimmed: the field shows the URL's value, and trimming would eat spaces while typing.
   search: props.search?.trim() ? props.search : undefined,
-  tag: props.tag?.trim() || undefined,
+  tag: filterTags(props.tag),
+  tagMatch: props.tagMatch === 'all' ? 'all' : undefined,
   page: Number(props.page) || 1,
   pageSize: PAGE_SIZE,
 }));
@@ -132,13 +136,16 @@ const filterDescription = computed(() => {
     runtimeTo,
     search,
     tag,
+    tagMatch,
   } = query.value;
   const genreText = hasGenres.value
     ? `with ${genreMatch === 'all' ? 'all' : 'any'} of the selected genres`
     : undefined;
   return [
     search ? `matching "${search.trim()}"` : undefined,
-    tag ? `tagged "${tag}"` : undefined,
+    tag
+      ? `tagged ${tag.map((t) => `"${t}"`).join(tagMatch === 'all' ? ' and ' : ' or ')}`
+      : undefined,
     genreText,
     describeRuntime(runtimeFrom, runtimeTo),
     describePeriod('released', releasedFrom, releasedTo),
@@ -156,18 +163,19 @@ api.genres.list().then(
 
 const result = ref<WatchlistPage | null>(null);
 
-/** The tags on the watchlist, which the tag filter suggests. Without them, the filter just has no suggestions. */
+/** The tags on the watchlist. If they cannot be loaded, only those of the items shown are offered. */
 const knownTags = ref<string[]>([]);
-api.watchlist.tags().then(
-  (loaded) => (knownTags.value = loaded),
-  () => undefined,
-);
-/** The known tags, and those of the items shown, which may be newer. Alphabetically. */
-const tagSuggestions = computed(() =>
-  [
-    ...new Set([...knownTags.value, ...(result.value?.items ?? []).flatMap((item) => item.tags)]),
-  ].sort(),
-);
+function loadTags(): void {
+  api.watchlist.tags().then(
+    (loaded) => (knownTags.value = loaded),
+    () => undefined,
+  );
+}
+loadTags();
+/** What the tag filter offers: the known tags, and those of the items shown, which may be newer. */
+const availableTags = computed(() => [
+  ...new Set([...knownTags.value, ...(result.value?.items ?? []).flatMap((item) => item.tags)]),
+]);
 const loading = ref(true);
 const error = ref<ApiError | null>(null);
 /** Movie ID of the item whose note and tags are being edited. */
@@ -218,6 +226,7 @@ const requestKey = computed(() =>
     ...query.value,
     genreMatch: hasGenres.value ? query.value.genreMatch : null,
     search: query.value.search?.trim(),
+    tagMatch: query.value.tag ? query.value.tagMatch : undefined,
   }),
 );
 
@@ -248,8 +257,12 @@ function genreFilterLink(genre: Genre): RouteLocationRaw {
   };
 }
 
-function onTag(value: string): void {
-  updateFilter({ tag: value.trim() || undefined });
+function onTags(tags: string[]): void {
+  updateFilter({ tag: tags });
+}
+
+function setTagMatch(match: TagMatch): void {
+  updateFilter({ tagMatch: match === 'all' ? 'all' : undefined });
 }
 
 function onRuntime(key: 'runtimeFrom' | 'runtimeTo', value: string): void {
@@ -284,7 +297,8 @@ function clearFilter(): void {
     runtimeFrom: undefined,
     runtimeTo: undefined,
     search: undefined,
-    tag: undefined,
+    tag: [],
+    tagMatch: undefined,
   });
 }
 
@@ -365,6 +379,7 @@ async function saveDetails(item: WatchlistItem): Promise<void> {
   }
   saving.value = false;
   editing.value = null;
+  loadTags();
   if (result.value) {
     result.value = {
       ...result.value,
@@ -381,6 +396,7 @@ async function remove(item: WatchlistItem): Promise<void> {
     return;
   }
   void load();
+  loadTags();
 }
 </script>
 
@@ -412,24 +428,14 @@ async function remove(item: WatchlistItem): Promise<void> {
         />
       </div>
     </div>
-    <div class="field">
-      <label class="label" for="tag">Tag</label>
-      <div class="control">
-        <input
-          id="tag"
-          class="input is-small"
-          type="text"
-          autocomplete="off"
-          placeholder="e.g. weekend"
-          list="tag-suggestions"
-          :value="query.tag ?? ''"
-          @change="onTag(($event.target as HTMLInputElement).value)"
-        />
-        <datalist id="tag-suggestions">
-          <option v-for="tag in tagSuggestions" :key="tag" :value="tag"></option>
-        </datalist>
-      </div>
-    </div>
+    <TagFilter
+      :tags="availableTags"
+      :selected="query.tag ?? []"
+      :match="query.tagMatch ?? 'any'"
+      items="movies"
+      @change="onTags"
+      @match-change="setTagMatch"
+    />
     <div class="field">
       <label class="label" id="genre-label">Genres</label>
       <div class="buttons are-small" role="group" aria-labelledby="genre-label">

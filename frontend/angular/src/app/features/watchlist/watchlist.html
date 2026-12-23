@@ -25,26 +25,14 @@
       />
     </div>
   </div>
-  <div class="field">
-    <label class="label" for="tag">Tag</label>
-    <div class="control">
-      <input
-        id="tag"
-        class="input is-small"
-        type="text"
-        autocomplete="off"
-        placeholder="e.g. weekend"
-        list="tag-suggestions"
-        [value]="query().tag ?? ''"
-        (change)="onTag($any($event.target).value)"
-      />
-      <datalist id="tag-suggestions">
-        @for (tag of tagSuggestions(); track tag) {
-          <option [value]="tag"></option>
-        }
-      </datalist>
-    </div>
-  </div>
+  <app-tag-filter
+    [tags]="availableTags()"
+    [selected]="query().tag ?? []"
+    (selectedChange)="onTags($event)"
+    items="movies"
+    [match]="query().tagMatch ?? 'any'"
+    (matchChange)="setTagMatch($event)"
+  />
   <div class="field">
     <label class="label" id="genre-label">Genres</label>
     <div class="buttons are-small" role="group" aria-labelledby="genre-label">

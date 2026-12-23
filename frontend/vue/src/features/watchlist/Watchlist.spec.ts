@@ -1182,6 +1182,7 @@ describe('Watchlist', () => {
       expect(request.json).toEqual({ note: 'Watch with Bob.', tags: [] });
       request.flush({ ...HEAT, note: 'Watch with Bob.' });
       await flushPromises();
+      backend.expectOne('/api/watchlist/tags').flush([]);
 
       // The list is updated without loading it again.
       expect(page.find('form').exists()).toBe(false);
@@ -1198,6 +1199,7 @@ describe('Watchlist', () => {
       await page.get('article form').trigger('submit');
       backend.expectOne('/api/watchlist/m2').flush({ ...ALIEN, note: 'Classic.' });
       await flushPromises();
+      backend.expectOne('/api/watchlist/tags').flush([]);
       expect(page.get('.pre-wrap').text()).toBe('Classic.');
 
       await buttonOf(page, 'Edit note and tags').trigger('click');
@@ -1207,6 +1209,7 @@ describe('Watchlist', () => {
       expect(request.json).toEqual({ note: null, tags: [] });
       request.flush(ALIEN);
       await flushPromises();
+      backend.expectOne('/api/watchlist/tags').flush([]);
       expect(page.find('.pre-wrap').exists()).toBe(false);
     });
 
@@ -1264,22 +1267,33 @@ describe('Watchlist', () => {
       expect(articles[1].find(TAG_LINKS).exists()).toBe(false);
     });
 
-    it('suggests the tags of the watchlist in the tag filter, with those of the items shown', async () => {
+    const tagButtons = (page: VueWrapper) =>
+      page.findAll('[aria-labelledby=tag-filter-label] button');
+    const offeredTags = (page: VueWrapper) => tagButtons(page).map((button) => button.text());
+    const selectedTags = (page: VueWrapper) =>
+      tagButtons(page)
+        .filter((button) => button.attributes('aria-pressed') === 'true')
+        .map((button) => button.text());
+
+    it('offers every tag of the watchlist in the tag filter, with those of the items shown', async () => {
       const shown = { ...TAGGED, tags: ['horror', 'new tag'] };
       const { page } = await openWith([shown], '/watchlist', paged([shown]), '', [
         'weekend',
         'horror',
       ]);
 
-      expect(page.get('#tag').attributes('list')).toBe('tag-suggestions');
-      expect(page.findAll('#tag-suggestions option').map((o) => o.attributes('value'))).toEqual([
-        'horror',
-        'new tag',
-        'weekend',
-      ]);
+      expect(offeredTags(page)).toEqual(['horror', 'new tag', 'weekend']);
+      expect(selectedTags(page)).toEqual([]);
     });
 
-    it('has no suggestions if the tags cannot be loaded', async () => {
+    it('says that there are no tags if the watchlist has none', async () => {
+      const { page } = await openWith([HEAT]);
+
+      expect(tagButtons(page)).toHaveLength(0);
+      expect(text(page)).toContain('No tags yet.');
+    });
+
+    it('still shows the watchlist if the tags cannot be loaded', async () => {
       const { page } = await mountRoute(
         '/watchlist',
         { path: '/watchlist', component: Watchlist, props: watchlistProps },
@@ -1290,40 +1304,65 @@ describe('Watchlist', () => {
       listRequest().flush(paged([HEAT]));
       await flushPromises();
 
-      expect(page.findAll('#tag-suggestions option')).toHaveLength(0);
+      expect(tagButtons(page)).toHaveLength(0);
       expect(page.findAll('article')).toHaveLength(1);
     });
 
-    it('filters by the tag in the URL, highlights it and says so', async () => {
+    it('filters by the tags in the URL, highlights them and says so', async () => {
       const { page } = await openWith(
         [TAGGED],
-        '/watchlist?tag=weekend',
+        '/watchlist?tag=Weekend&tag=later',
         paged([TAGGED], { unfilteredCount: 5 }),
-        '&tag=weekend',
+        '&tag=later&tag=weekend',
       );
 
-      expect(text(page)).toContain('1 of 5 movies to watch tagged "weekend"');
-      expect(page.get<HTMLInputElement>('#tag').element.value).toBe('weekend');
+      expect(text(page)).toContain('1 of 5 movies to watch tagged "later" or "weekend"');
+      expect(selectedTags(page)).toEqual(['later', 'weekend']);
       const [horror, weekend] = page.findAll(`article ${TAG_LINKS}`);
       expect(horror.classes()).toContain('is-light');
       expect(weekend.classes()).not.toContain('is-light');
     });
 
-    it('filters by the tag that is typed, and clears it with the filter', async () => {
-      const { page, router } = await openWith([TAGGED, HEAT]);
+    it('selects several tags, deselects one, and clears them with the filter', async () => {
+      const { page, router } = await openWith([TAGGED], '/watchlist', paged([TAGGED]), '', [
+        'horror',
+        'weekend',
+      ]);
 
-      await page.get('#tag').setValue(' Weekend ');
-      await flushPromises();
-      expect(router.currentRoute.value.query).toEqual({ tag: 'Weekend' });
-      listRequest(1, '&tag=Weekend').flush(paged([TAGGED], { unfilteredCount: 2 }));
-      await flushPromises();
+      async function click(label: string, filter: string) {
+        await buttonOf(page, label).trigger('click');
+        await flushPromises();
+        listRequest(1, filter).flush(paged([TAGGED]));
+        await flushPromises();
+      }
 
-      await buttonOf(page, 'Clear filter').trigger('click');
-      await flushPromises();
+      await click('weekend', '&tag=weekend');
+      await click('horror', '&tag=horror&tag=weekend');
+      expect(selectedTags(page)).toEqual(['horror', 'weekend']);
+      await click('weekend', '&tag=horror');
+      expect(router.currentRoute.value.query).toEqual({ tag: ['horror'] });
+
+      await click('Clear filter', '');
       expect(router.currentRoute.value.query).toEqual({});
-      listRequest().flush(paged([TAGGED, HEAT]));
+      expect(selectedTags(page)).toEqual([]);
+    });
+
+    it('lists what has all of the selected tags, and says so', async () => {
+      const { page } = await openWith(
+        [TAGGED],
+        '/watchlist?tag=horror&tag=weekend',
+        paged([TAGGED], { unfilteredCount: 5 }),
+        '&tag=horror&tag=weekend',
+      );
+
+      await buttonOf(page, 'All of them', 0).trigger('click');
       await flushPromises();
-      expect(page.get<HTMLInputElement>('#tag').element.value).toBe('');
+      listRequest(1, '&tag=horror&tag=weekend&tagMatch=all').flush(
+        paged([TAGGED], { unfilteredCount: 5 }),
+      );
+      await flushPromises();
+
+      expect(text(page)).toContain('tagged "horror" and "weekend"');
     });
 
     it('edits the note and the tags together', async () => {
@@ -1341,6 +1380,9 @@ describe('Watchlist', () => {
       expect(request.json).toEqual({ note: 'With Bob', tags: ['weekend', 'Date Night'] });
       request.flush({ ...TAGGED, note: 'With Bob', tags: ['date night', 'weekend'] });
       await flushPromises();
+      backend.expectOne('/api/watchlist/tags').flush(['date night', 'weekend']);
+      await flushPromises();
+      expect(offeredTags(page)).toEqual(['date night', 'weekend']);
 
       expect(page.find('form').exists()).toBe(false);
       expect(page.get('.pre-wrap').text()).toBe('With Bob');
@@ -1363,6 +1405,7 @@ describe('Watchlist', () => {
       expect(request.json).toEqual({ note: 'Classic', tags: ['horror', 'weekend'] });
       request.flush({ ...TAGGED, note: 'Classic' });
       await flushPromises();
+      backend.expectOne('/api/watchlist/tags').flush(['horror', 'weekend']);
     });
 
     it('does not save tags that the server would refuse, and says so', async () => {
@@ -1389,6 +1432,7 @@ describe('Watchlist', () => {
       expect(request.method).toBe('DELETE');
       request.flush(null, { status: 204, statusText: 'No Content' });
       await flushPromises();
+      backend.expectOne('/api/watchlist/tags').flush([]);
 
       listRequest().flush(paged([ALIEN]));
       await flushPromises();
@@ -1419,6 +1463,7 @@ describe('Watchlist', () => {
       await buttonOf(page, 'Remove').trigger('click');
       backend.expectOne('/api/watchlist/m1').flush(null, { status: 204, statusText: 'No Content' });
       await flushPromises();
+      backend.expectOne('/api/watchlist/tags').flush([]);
       // 40 movies are left: two pages. The third one is empty.
       listRequest(3).flush(paged([], { page: 3, totalCount: 40 }));
       await flushPromises();

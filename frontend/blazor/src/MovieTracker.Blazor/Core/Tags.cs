@@ -16,6 +16,21 @@ public static partial class Tags
     public static IReadOnlyList<string> Parse(string text) =>
         text.Split(',').Select(tag => tag.Trim()).Where(tag => tag != "").ToList();
 
+    /// <summary>
+    /// The tags of the filter in a URL, in their stored form, so that they match those of the server; null if there
+    /// is none.
+    /// </summary>
+    public static IReadOnlyList<string>? Filter(IEnumerable<string>? values)
+    {
+        var tags = (values ?? [])
+            .Select(tag => Whitespace().Replace(tag.Trim(), " ").ToLowerInvariant())
+            .Where(tag => tag != "")
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        return tags.Count > 0 ? tags : null;
+    }
+
     /// <summary>The tags as the text of a tags field.</summary>
     public static string Format(IEnumerable<string> tags) => string.Join(", ", tags);
 

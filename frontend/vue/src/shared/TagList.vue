@@ -6,8 +6,8 @@ const props = defineProps<{
   tags: readonly string[];
   /** The route of the list that the tags filter, e.g. "/diary". */
   route: string;
-  /** The tag the list is filtered by now, if any. */
-  active?: string;
+  /** The tags the list is filtered by now, if any. */
+  active?: readonly string[];
 }>();
 
 const router = useRouter();
@@ -25,7 +25,7 @@ const link = (tag: string) => ({
       v-for="tag in tags"
       :key="tag"
       class="tag"
-      :class="tag === active ? 'is-info' : 'is-light'"
+      :class="active?.includes(tag) ? 'is-info' : 'is-light'"
       :to="link(tag)"
       :title="`Show everything tagged ${tag}`"
     >

@@ -4,12 +4,12 @@ import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, startWith, switchMap, tap } from 'rxjs';
 import { DiaryApi } from '../../core/api/api';
 import { ApiError, toApiError } from '../../core/api/api-error';
-import { DiaryEntry, DiaryQuery, PagedResponse } from '../../core/api/models';
+import { DiaryEntry, DiaryQuery, PagedResponse, TagMatch } from '../../core/api/models';
 import { formatDate, formatDay, formatMonth, yearOf } from '../../shared/dates';
 import { ErrorNotification } from '../../shared/error-notification';
 import { Pagination } from '../../shared/pagination';
 import { RATING_OPTIONS, Rating } from '../../shared/rating';
-import { Tags } from '../../shared/tags';
+import { TagFilter, Tags, filterTags } from '../../shared/tags';
 
 const PAGE_SIZE = 25;
 
@@ -17,7 +17,9 @@ function parseQuery(params: ParamMap): DiaryQuery {
   return {
     from: params.get('from') ?? undefined,
     to: params.get('to') ?? undefined,
-    tag: params.get('tag')?.trim() || undefined,
+    tag: filterTags(params.getAll('tag')),
+    // "any" is the default, so it is not sent.
+    tagMatch: params.get('tagMatch') === 'all' ? 'all' : undefined,
     ratingFrom: Number(params.get('ratingFrom')) || undefined,
     ratingTo: Number(params.get('ratingTo')) || undefined,
     page: Number(params.get('page')) || 1,
@@ -34,7 +36,7 @@ interface MonthGroup {
 
 @Component({
   selector: 'app-diary-list',
-  imports: [RouterLink, Rating, Pagination, ErrorNotification, Tags],
+  imports: [RouterLink, Rating, Pagination, ErrorNotification, Tags, TagFilter],
   templateUrl: './diary-list.html',
 })
 export class DiaryList {
@@ -67,6 +69,15 @@ export class DiaryList {
   protected readonly error = signal<ApiError | null>(null);
 
   private readonly reload = new Subject<void>();
+  private readonly reloadTags = new Subject<void>();
+  /** The tags in the diary, which the tag filter offers. If they cannot be loaded, it offers none. */
+  protected readonly knownTags = toSignal(
+    this.reloadTags.pipe(
+      startWith(undefined),
+      switchMap(() => this.diaryApi.tags().pipe(catchError(() => of([] as string[])))),
+    ),
+    { initialValue: [] as string[] },
+  );
 
   constructor() {
     this.route.queryParamMap
@@ -101,9 +112,23 @@ export class DiaryList {
       });
   }
 
-  protected onFilter(key: 'from' | 'to' | 'tag' | 'ratingFrom' | 'ratingTo', value: string): void {
+  protected onFilter(key: 'from' | 'to' | 'ratingFrom' | 'ratingTo', value: string): void {
     this.router.navigate([], {
       queryParams: { [key]: value || undefined, page: undefined },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected onTags(tags: string[]): void {
+    this.router.navigate([], {
+      queryParams: { tag: tags.length ? tags : undefined, page: undefined },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected onTagMatch(match: TagMatch): void {
+    this.router.navigate([], {
+      queryParams: { tagMatch: match === 'all' ? 'all' : undefined, page: undefined },
       queryParamsHandling: 'merge',
     });
   }
@@ -131,7 +156,10 @@ export class DiaryList {
       return;
     }
     this.diaryApi.delete(entry.id).subscribe({
-      next: () => this.reload.next(),
+      next: () => {
+        this.reload.next();
+        this.reloadTags.next();
+      },
       error: (error) => this.error.set(toApiError(error)),
     });
   }

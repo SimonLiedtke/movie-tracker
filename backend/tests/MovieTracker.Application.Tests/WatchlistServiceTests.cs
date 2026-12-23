@@ -73,7 +73,7 @@ public sealed class WatchlistServiceTests
         await _service.PutAsync(Alice, alien.Id, null, ["horror"], Ct);
         await _service.PutAsync(Alice, heat.Id, null, ["crime"], Ct);
 
-        var result = await _service.ListAsync(Alice, WatchlistFilter.None with { Tag = "horror" }, 1, 10, Ct);
+        var result = await _service.ListAsync(Alice, WatchlistFilter.None with { Tags = ["horror"] }, 1, 10, Ct);
 
         Assert.Equal("Alien", Assert.Single(result.Items).Movie.Title);
         Assert.Equal(2, result.UnfilteredCount);

@@ -125,7 +125,7 @@ public sealed class DiaryServiceTests
         await _service.CreateAsync(Alice, Details(movie, "2026-10-30") with { Tags = ["horror"] }, Ct);
         await _service.CreateAsync(Alice, Details(movie, "2026-10-31") with { Tags = ["comedy"] }, Ct);
 
-        var result = await _service.ListAsync(Alice, new DiaryFilter(null, null, null, "horror"), 1, 10, Ct);
+        var result = await _service.ListAsync(Alice, new DiaryFilter(null, null, null, ["horror"]), 1, 10, Ct);
 
         Assert.Equal(new DateOnly(2026, 10, 30), Assert.Single(result.Items).WatchedOn);
     }

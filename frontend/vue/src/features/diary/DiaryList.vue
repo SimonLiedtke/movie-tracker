@@ -3,14 +3,16 @@ import { computed, onWatcherCleanup, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useApi } from '../../core/api/api';
 import { toApiError, type ApiError } from '../../core/api/api-error';
-import type { DiaryEntry, DiaryQuery, PagedResponse } from '../../core/api/models';
+import type { DiaryEntry, DiaryQuery, PagedResponse, TagMatch } from '../../core/api/models';
 import { formatDate, formatDay, formatMonth, monthOf, yearOf } from '../../shared/dates';
 import ErrorNotification from '../../shared/ErrorNotification.vue';
 import Pagination from '../../shared/Pagination.vue';
 import { mergeQuery } from '../../shared/query';
 import Rating from '../../shared/Rating.vue';
 import { RATING_OPTIONS } from '../../shared/rating-format';
+import TagFilter from '../../shared/TagFilter.vue';
 import TagList from '../../shared/TagList.vue';
+import { filterTags } from '../../shared/tags';
 
 const PAGE_SIZE = 25;
 
@@ -25,7 +27,8 @@ interface MonthGroup {
 const props = defineProps<{
   from?: string;
   to?: string;
-  tag?: string;
+  tag?: string[];
+  tagMatch?: string;
   ratingFrom?: string;
   ratingTo?: string;
   page?: string;
@@ -37,7 +40,9 @@ const api = useApi();
 const query = computed<DiaryQuery>(() => ({
   from: props.from,
   to: props.to,
-  tag: props.tag?.trim() || undefined,
+  tag: filterTags(props.tag),
+  // "any" is the default, so it is not sent.
+  tagMatch: props.tagMatch === 'all' ? 'all' : undefined,
   ratingFrom: Number(props.ratingFrom) || undefined,
   ratingTo: Number(props.ratingTo) || undefined,
   page: Number(props.page) || 1,
@@ -97,6 +102,16 @@ async function load(): Promise<void> {
   loading.value = false;
 }
 
+/** The tags in the diary, which the tag filter offers. If they cannot be loaded, it offers none. */
+const knownTags = ref<string[]>([]);
+function loadTags(): void {
+  api.diary.tags().then(
+    (loaded) => (knownTags.value = loaded),
+    () => undefined,
+  );
+}
+loadTags();
+
 /** Whether a filter other than the page is set. */
 const hasFilter = computed(
   () =>
@@ -112,10 +127,25 @@ const hasFilter = computed(
 // Every load goes through this watcher, so that a newer one always cancels an older one.
 watch([query, reloads], load, { immediate: true });
 
-function onFilter(key: 'from' | 'to' | 'tag' | 'ratingFrom' | 'ratingTo', value: string): void {
+function onFilter(key: 'from' | 'to' | 'ratingFrom' | 'ratingTo', value: string): void {
   router.push({
     query: mergeQuery(router.currentRoute.value.query, {
       [key]: value || undefined,
+      page: undefined,
+    }),
+  });
+}
+
+function onTags(tags: string[]): void {
+  router.push({
+    query: mergeQuery(router.currentRoute.value.query, { tag: tags, page: undefined }),
+  });
+}
+
+function onTagMatch(match: TagMatch): void {
+  router.push({
+    query: mergeQuery(router.currentRoute.value.query, {
+      tagMatch: match === 'all' ? 'all' : undefined,
       page: undefined,
     }),
   });
@@ -144,6 +174,7 @@ async function deleteEntry(entry: DiaryEntry): Promise<void> {
     return;
   }
   reloads.value++;
+  loadTags();
 }
 </script>
 
@@ -237,25 +268,18 @@ async function deleteEntry(entry: DiaryEntry): Promise<void> {
           </div>
         </div>
       </div>
-      <div class="column is-half-mobile is-3-tablet">
-        <div class="field">
-          <label class="label" for="tag">Tag</label>
-          <div class="control">
-            <input
-              id="tag"
-              class="input"
-              type="text"
-              autocomplete="off"
-              :value="query.tag ?? ''"
-              @change="onFilter('tag', ($event.target as HTMLInputElement).value.trim())"
-            />
-          </div>
-        </div>
-      </div>
       <div v-if="hasFilter" class="column is-narrow">
         <button class="button is-light" @click="clearFilters">Clear</button>
       </div>
     </div>
+    <TagFilter
+      :tags="knownTags"
+      :selected="query.tag ?? []"
+      :match="query.tagMatch ?? 'any'"
+      items="entries"
+      @change="onTags"
+      @match-change="onTagMatch"
+    />
   </div>
 
   <ErrorNotification :error="error" @dismiss="error = null" />

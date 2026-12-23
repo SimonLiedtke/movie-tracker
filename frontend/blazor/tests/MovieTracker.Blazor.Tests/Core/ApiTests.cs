@@ -105,7 +105,7 @@ public class ApiTests
     {
         backend.Get("/api/diary-entries", Samples.Page<DiaryEntry>([]));
 
-        await api.Diary.ListAsync(new DiaryQuery("2026-01-01", "2026-12-31", null, "cinema", 3, 8, 2, 25));
+        await api.Diary.ListAsync(new DiaryQuery("2026-01-01", "2026-12-31", null, ["cinema"], 3, 8, 2, 25));
 
         Assert.Equal(
             "?from=2026-01-01&to=2026-12-31&tag=cinema&ratingFrom=3&ratingTo=8&page=2&pageSize=25",
@@ -134,11 +134,11 @@ public class ApiTests
 
         await api.Watchlist.ListAsync(new WatchlistQuery(
             ReleasedFrom: "1979-05-25", ReleasedTo: "1989-11-03", AddedFrom: "2026-01-01", AddedTo: "2026-02-01",
-            RuntimeFrom: 90, RuntimeTo: 120, Search: "  alien ", Tag: " weekend ", Page: 2, PageSize: 20));
+            RuntimeFrom: 90, RuntimeTo: 120, Search: "  alien ", Tag: ["weekend", "date night"], Page: 2, PageSize: 20));
 
         Assert.Equal(
             "?page=2&pageSize=20&releasedFrom=1979-05-25&releasedTo=1989-11-03&addedFrom=2026-01-01&addedTo=2026-02-01"
-            + "&runtimeFrom=90&runtimeTo=120&search=alien&tag=weekend",
+            + "&runtimeFrom=90&runtimeTo=120&search=alien&tag=weekend&tag=date%20night",
             backend.Last(HttpMethod.Get, "/api/watchlist").Query);
     }
 

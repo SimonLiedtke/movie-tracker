@@ -108,18 +108,19 @@ public sealed record DiaryEntryRequest(
     bool Liked,
     IReadOnlyList<string> Tags);
 
-/// <param name="Tag">Only entries with this tag (case does not matter).</param>
+/// <param name="Tag">Only entries with these tags (case does not matter), see <paramref name="TagMatch"/>.</param>
 /// <param name="RatingFrom">Only entries rated at least this, in half stars (1-10). Unrated entries do not match.</param>
 /// <param name="RatingTo">Only entries rated at most this, in half stars (1-10). Unrated entries do not match.</param>
 public sealed record DiaryQuery(
     string? From = null,
     string? To = null,
     Guid? MovieId = null,
-    string? Tag = null,
+    IReadOnlyList<string>? Tag = null,
     int? RatingFrom = null,
     int? RatingTo = null,
     int? Page = null,
-    int? PageSize = null);
+    int? PageSize = null,
+    TagMatch? TagMatch = null);
 
 /// <param name="Tags">Normalized by the server: lower case, alphabetical.</param>
 /// <param name="Genres">The movie's genres, alphabetically.</param>
@@ -175,6 +176,13 @@ public sealed record ActivityLogEntry(
 
 public sealed record PageQuery(int? Page = null, int? PageSize = null);
 
+/// <summary>How several tags of a filter are combined.</summary>
+public enum TagMatch
+{
+    Any,
+    All,
+}
+
 /// <summary><c>Any</c>: at least one of the genres, <c>All</c>: every one of them.</summary>
 public enum GenreMatch
 {
@@ -191,7 +199,7 @@ public enum GenreMatch
 /// <param name="RuntimeFrom">Only movies that are at least this many minutes long; movies without runtime are left out.</param>
 /// <param name="RuntimeTo">Only movies that are at most this many minutes long; movies without runtime are left out.</param>
 /// <param name="Search">Only movies whose title or original title contains this text.</param>
-/// <param name="Tag">Only movies with this tag (case does not matter).</param>
+/// <param name="Tag">Only items with these tags (case does not matter), see <paramref name="TagMatch"/>.</param>
 public sealed record WatchlistQuery(
     IReadOnlyList<int>? GenreIds = null,
     GenreMatch? GenreMatch = null,
@@ -202,9 +210,10 @@ public sealed record WatchlistQuery(
     int? RuntimeFrom = null,
     int? RuntimeTo = null,
     string? Search = null,
-    string? Tag = null,
+    IReadOnlyList<string>? Tag = null,
     int? Page = null,
-    int? PageSize = null);
+    int? PageSize = null,
+    TagMatch? TagMatch = null);
 
 public sealed record User(Guid Id, string Email, string Name, string? PictureUrl);
 
