@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { completeTag, suggestTags } from './tags';
 
@@ -18,7 +18,9 @@ import { completeTag, suggestTags } from './tags';
           role="combobox"
           autocomplete="off"
           aria-autocomplete="list"
-          placeholder="e.g. cinema, date night"
+          [placeholder]="placeholder()"
+          [attr.aria-label]="label() ?? null"
+          [class.is-small]="small()"
           [id]="inputId()"
           [attr.aria-expanded]="suggestions().length > 0"
           [attr.aria-controls]="inputId() + '-suggestions'"
@@ -64,6 +66,12 @@ export class TagInput {
   readonly known = input.required<readonly string[]>();
   readonly inputId = input.required<string>();
   readonly invalid = input(false);
+  readonly placeholder = input('e.g. cinema, date night');
+  /** The name of the field, if it has no visible label. */
+  readonly label = input<string>();
+  readonly small = input(false);
+  /** Escape was pressed while there were no suggestions to close. */
+  readonly cancelled = output<void>();
 
   /** The text of the field while suggestions are wanted, null otherwise. */
   private readonly text = signal<string | null>(null);
@@ -93,6 +101,9 @@ export class TagInput {
   protected onKey(event: KeyboardEvent): void {
     const count = this.suggestions().length;
     if (!count) {
+      if (event.key === 'Escape') {
+        this.cancelled.emit();
+      }
       return;
     }
     const current = this.highlighted();

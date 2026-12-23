@@ -292,6 +292,26 @@ public class WatchlistTests : AppTest
     }
 
     [Fact]
+    public async Task The_tags_of_the_watchlist_and_the_diary_are_suggested_while_they_are_edited()
+    {
+        Backend.Get("/api/diary-entries/tags", new[] { "cinema" });
+        var app = await OpenAsync();
+        app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("article")));
+        app.FindAll("article")[0].QuerySelectorAll(".media-right button")[0].Click();
+        string[] Options() => app.FindAll("[role=option]").Select(option => option.TextContent.Trim()).ToArray();
+
+        app.Find("input[aria-label=Tags]").Input("cin");
+        app.WaitForAssertion(() => Assert.Equal(["cinema"], Options()));
+
+        app.Find("input[aria-label=Tags]").KeyDown("Escape");
+        Assert.Empty(Options());
+        Assert.NotEmpty(app.FindAll("article form"));
+
+        app.Find("input[aria-label=Tags]").KeyDown("Escape");
+        Assert.Empty(app.FindAll("article form"));
+    }
+
+    [Fact]
     public async Task A_blank_note_is_sent_as_null()
     {
         Backend.Json(HttpMethod.Put, $"/api/watchlist/{Samples.Id(2)}", Samples.Item(2));

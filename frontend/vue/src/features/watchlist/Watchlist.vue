@@ -19,6 +19,7 @@ import Pagination from '../../shared/Pagination.vue';
 import Poster from '../../shared/Poster.vue';
 import { mergeQuery } from '../../shared/query';
 import TagFilter from '../../shared/TagFilter.vue';
+import TagInput from '../../shared/TagInput.vue';
 import TagList from '../../shared/TagList.vue';
 import { filterTags, formatTags, parseTags, tagsError } from '../../shared/tags';
 
@@ -176,6 +177,11 @@ loadTags();
 const availableTags = computed(() => [
   ...new Set([...knownTags.value, ...(result.value?.items ?? []).flatMap((item) => item.tags)]),
 ]);
+const diaryTags = ref<string[]>([]);
+/** What the editor suggests: the tags of the watchlist and, once it is opened, of the diary. */
+const suggestedTags = computed(() =>
+  [...new Set([...availableTags.value, ...diaryTags.value])].sort(),
+);
 const loading = ref(true);
 const error = ref<ApiError | null>(null);
 /** Movie ID of the item whose note and tags are being edited. */
@@ -356,6 +362,11 @@ function edit(item: WatchlistItem): void {
   tagsDraft.value = formatTags(item.tags);
   tagsProblem.value = null;
   editing.value = item.movie.id;
+  // Without them there is just less to suggest, so a failure is not reported.
+  api.diary.tags().then(
+    (loaded) => (diaryTags.value = loaded),
+    () => undefined,
+  );
 }
 
 /** Saves the note and the tags: the server replaces both, so the one that is not edited is sent along. */
@@ -649,14 +660,15 @@ async function remove(item: WatchlistItem): Promise<void> {
               />
             </div>
             <div class="field">
-              <input
+              <TagInput
                 v-model="tagsDraft"
-                class="input is-small"
+                :input-id="`tags-${item.movie.id}`"
+                class="is-small"
                 aria-label="Tags"
-                autocomplete="off"
                 placeholder="Tags, separated by commas"
-                :class="{ 'is-danger': tagsProblem }"
-                @keydown.escape="editing = null"
+                :known="suggestedTags"
+                :invalid="!!tagsProblem"
+                @cancel="editing = null"
               />
               <p v-if="tagsProblem" class="help is-danger">{{ tagsProblem }}</p>
             </div>

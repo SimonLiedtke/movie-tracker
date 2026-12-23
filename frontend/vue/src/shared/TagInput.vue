@@ -6,6 +6,9 @@ import { completeTag, suggestTags } from './tags';
  * The text field for tags separated by commas. While typing, it suggests existing tags, so that the
  * same tag is not added again with a slightly different name.
  */
+// Attributes such as the placeholder or a label are those of the field, not of the dropdown.
+defineOptions({ inheritAttrs: false });
+
 const props = defineProps<{
   /** Every tag there is, to suggest from. */
   known: readonly string[];
@@ -13,7 +16,11 @@ const props = defineProps<{
   invalid: boolean;
 }>();
 const text = defineModel<string>({ required: true });
-const emit = defineEmits<{ touched: [] }>();
+const emit = defineEmits<{
+  touched: [];
+  /** Escape was pressed while there were no suggestions to close. */
+  cancel: [];
+}>();
 
 const focused = ref(false);
 const highlighted = ref(-1);
@@ -48,6 +55,9 @@ function pick(tag: string): void {
 function onKey(event: KeyboardEvent): void {
   const count = suggestions.value.length;
   if (!count) {
+    if (event.key === 'Escape') {
+      emit('cancel');
+    }
     return;
   }
   const current = highlighted.value;
@@ -79,6 +89,7 @@ function onKey(event: KeyboardEvent): void {
         autocomplete="off"
         aria-autocomplete="list"
         placeholder="e.g. cinema, date night"
+        v-bind="$attrs"
         :aria-expanded="suggestions.length > 0"
         :aria-controls="`${inputId}-suggestions`"
         :aria-activedescendant="highlighted < 0 ? undefined : `${inputId}-option-${highlighted}`"

@@ -932,6 +932,37 @@ describe('Watchlist genre filter', () => {
       expect(text()).toContain('tagged "horror" and "weekend"');
     });
 
+    it('suggests the tags of the watchlist and the diary while they are edited', async () => {
+      await open('/watchlist', '', paged([TAGGED], { unfilteredCount: 1 }));
+      Array.from(page().querySelectorAll('button'))
+        .find((b) => b.textContent!.trim() === 'Edit note and tags')!
+        .click();
+      await harness.fixture.whenStable();
+      http.expectOne('/api/diary-entries/tags').flush(['cinema']);
+      await harness.fixture.whenStable();
+      const field = () => page().querySelector<HTMLInputElement>('[aria-label=Tags]');
+      const options = () =>
+        Array.from(page().querySelectorAll('[role=option]'), (o) => o.textContent!.trim());
+
+      field()!.value = 'cin';
+      field()!.dispatchEvent(new Event('input'));
+      await harness.fixture.whenStable();
+      expect(options()).toEqual(['cinema']);
+
+      const escape = () =>
+        field()!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true }),
+        );
+      escape();
+      await harness.fixture.whenStable();
+      expect(options()).toEqual([]);
+      expect(field()).not.toBeNull();
+
+      escape();
+      await harness.fixture.whenStable();
+      expect(field()).toBeNull();
+    });
+
     it('edits the note and the tags together', async () => {
       await open('/watchlist', '', paged([TAGGED, HEAT]));
 
@@ -940,9 +971,11 @@ describe('Watchlist genre filter', () => {
       ) as HTMLButtonElement;
       edit.click();
       await harness.fixture.whenStable();
+      http.expectOne('/api/diary-entries/tags').flush([]);
       const tags = page().querySelector('input[aria-label=Tags]') as HTMLInputElement;
       expect(tags.value).toBe('horror, weekend');
       tags.value = 'weekend, Date Night, ';
+      tags.dispatchEvent(new Event('input'));
       (page().querySelector('input[aria-label=Note]') as HTMLInputElement).value = 'With Bob';
       page().querySelector('form')!.dispatchEvent(new Event('submit'));
 
@@ -967,6 +1000,7 @@ describe('Watchlist genre filter', () => {
       ) as HTMLButtonElement;
       edit.click();
       await harness.fixture.whenStable();
+      http.expectOne('/api/diary-entries/tags').flush([]);
       (page().querySelector('input[aria-label=Note]') as HTMLInputElement).value = 'Classic';
       page().querySelector('form')!.dispatchEvent(new Event('submit'));
 
@@ -985,7 +1019,10 @@ describe('Watchlist genre filter', () => {
         ) as HTMLButtonElement
       ).click();
       await harness.fixture.whenStable();
-      (page().querySelector('input[aria-label=Tags]') as HTMLInputElement).value = 'x'.repeat(51);
+      http.expectOne('/api/diary-entries/tags').flush([]);
+      const field = page().querySelector('input[aria-label=Tags]') as HTMLInputElement;
+      field.value = 'x'.repeat(51);
+      field.dispatchEvent(new Event('input'));
       page().querySelector('form')!.dispatchEvent(new Event('submit'));
       await harness.fixture.whenStable();
 

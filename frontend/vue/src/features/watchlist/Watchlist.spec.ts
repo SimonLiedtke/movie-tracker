@@ -1168,6 +1168,7 @@ describe('Watchlist', () => {
       const { page } = await openWith([HEAT, ALIEN]);
 
       await buttonOf(page, 'Edit note and tags').trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush([]);
       const field = page.get<HTMLInputElement>('article input');
       expect(field.element.value).toBe('Recommended by Alice.');
       expect(field.attributes('maxlength')).toBe('500');
@@ -1194,6 +1195,7 @@ describe('Watchlist', () => {
       const { page } = await openWith([ALIEN]);
 
       await buttonOf(page, 'Add note or tags').trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush([]);
       expect(page.get<HTMLInputElement>('article input').element.value).toBe('');
       await page.get('article input').setValue('Classic.');
       await page.get('article form').trigger('submit');
@@ -1203,6 +1205,7 @@ describe('Watchlist', () => {
       expect(page.get('.pre-wrap').text()).toBe('Classic.');
 
       await buttonOf(page, 'Edit note and tags').trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush([]);
       await page.get('article input').setValue('   ');
       await page.get('article form').trigger('submit');
       const request = backend.expectOne('/api/watchlist/m2');
@@ -1217,7 +1220,9 @@ describe('Watchlist', () => {
       const { page } = await openWith([HEAT, ALIEN]);
 
       await buttonOf(page, 'Edit note and tags').trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush([]);
       await buttonOf(page, 'Add note or tags').trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush([]);
 
       expect(page.findAll('article')[0].find('form').exists()).toBe(false);
       expect(page.findAll('article')[1].find('form').exists()).toBe(true);
@@ -1227,11 +1232,13 @@ describe('Watchlist', () => {
       const { page } = await openWith([HEAT]);
 
       await buttonOf(page, 'Edit note and tags').trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush([]);
       await buttonOf(page, 'Cancel').trigger('click');
       expect(page.find('form').exists()).toBe(false);
       expect(page.get('.pre-wrap').text()).toBe('Recommended by Alice.');
 
       await buttonOf(page, 'Edit note and tags').trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush([]);
       await page.get('article input').trigger('keydown', { key: 'Escape' });
       expect(page.find('form').exists()).toBe(false);
     });
@@ -1240,6 +1247,7 @@ describe('Watchlist', () => {
       const { page } = await openWith([HEAT]);
 
       await buttonOf(page, 'Edit note and tags').trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush([]);
       await page.get('article form').trigger('submit');
       backend
         .expectOne('/api/watchlist/m1')
@@ -1365,10 +1373,30 @@ describe('Watchlist', () => {
       expect(text(page)).toContain('tagged "horror" and "weekend"');
     });
 
+    it('suggests the tags of the watchlist and the diary while they are edited', async () => {
+      const { page } = await openWith([TAGGED]);
+      await buttonOf(page, 'Edit note and tags', 0).trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush(['cinema']);
+      await flushPromises();
+      const field = () => page.find<HTMLInputElement>('[aria-label=Tags]');
+      const options = () => page.findAll('[role=option]').map((option) => option.text());
+
+      await field().setValue('cin');
+      expect(options()).toEqual(['cinema']);
+
+      await field().trigger('keydown', { key: 'Escape' });
+      expect(options()).toEqual([]);
+      expect(field().exists()).toBe(true);
+
+      await field().trigger('keydown', { key: 'Escape' });
+      expect(field().exists()).toBe(false);
+    });
+
     it('edits the note and the tags together', async () => {
       const { page } = await openWith([TAGGED, HEAT]);
 
       await buttonOf(page, 'Edit note and tags').trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush([]);
       const [note, tags] = page.findAll<HTMLInputElement>('article input');
       expect(tags.element.value).toBe('horror, weekend');
       await note.setValue('With Bob');
@@ -1398,6 +1426,7 @@ describe('Watchlist', () => {
       const { page } = await openWith([TAGGED]);
 
       await buttonOf(page, 'Edit note and tags').trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush([]);
       await page.get('article input').setValue('Classic');
       await page.get('article form').trigger('submit');
 
@@ -1412,6 +1441,7 @@ describe('Watchlist', () => {
       const { page } = await openWith([HEAT]);
 
       await buttonOf(page, 'Edit note and tags').trigger('click');
+      backend.expectOne('/api/diary-entries/tags').flush([]);
       await page.get('input[aria-label=Tags]').setValue('x'.repeat(51));
       await page.get('article form').trigger('submit');
       await flushPromises();

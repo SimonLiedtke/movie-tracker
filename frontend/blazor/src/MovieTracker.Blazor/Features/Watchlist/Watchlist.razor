@@ -186,9 +186,9 @@
                                        @onkeydown="OnDraftKeyDown" />
                             </div>
                             <div class="field">
-                                <input class="input is-small @(tagsProblem is not null ? "is-danger" : null)" aria-label="Tags"
-                                       autocomplete="off" placeholder="Tags, separated by commas" @bind="tagsDraft"
-                                       @bind:event="oninput" @onkeydown="OnDraftKeyDown" />
+                                <TagInput @bind-Value="tagsDraft" InputId="@($"tags-{item.Movie.Id}")" Small="true"
+                                          aria-label="Tags" placeholder="Tags, separated by commas" Known="SuggestedTags()"
+                                          Invalid="@(tagsProblem is not null)" OnCancel="CancelEdit" />
                                 @if (tagsProblem is not null)
                                 {
                                     <p class="help is-danger">@tagsProblem</p>
@@ -297,6 +297,8 @@ else if (loading)
 
     /// <summary>The tags on the watchlist. If they cannot be loaded, only those of the items shown are offered.</summary>
     private IReadOnlyList<string> knownTags = [];
+
+    private IReadOnlyList<string> diaryTags = [];
 
     private bool loading = true;
     private ApiError? error;
@@ -410,6 +412,23 @@ else if (loading)
 
     /// <summary>What the tag filter offers: the known tags, and those of the items shown, which may be newer.</summary>
     private IEnumerable<string> AvailableTags() => knownTags.Concat(result?.Items.SelectMany(item => item.Tags) ?? []);
+
+    /// <summary>What the editor suggests: the tags of the watchlist and, once it is opened, of the diary.</summary>
+    private IReadOnlyList<string> SuggestedTags() =>
+        AvailableTags().Concat(diaryTags).Distinct().Order(StringComparer.Ordinal).ToList();
+
+    private async Task LoadDiaryTagsAsync()
+    {
+        try
+        {
+            diaryTags = await Api.Diary.TagsAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            // Without them there is just less to suggest, so a failure is not reported.
+        }
+    }
 
     /// <summary>E.g. "released from May 25, 1979 to November 3, 1989" or "added until ..."; null without dates.</summary>
     private static string? DescribePeriod(string what, string? from, string? to) => (from, to) switch
@@ -609,6 +628,7 @@ else if (loading)
         tagsDraft = Tags.Format(item.Tags);
         tagsProblem = null;
         editing = item.Movie.Id;
+        _ = LoadDiaryTagsAsync();
     }
 
     private void CancelEdit() => editing = null;
