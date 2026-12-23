@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MovieTracker.Application;
 using MovieTracker.Application.Movies;
 using MovieTracker.Application.Watchlist;
 using MovieTracker.Domain.Diary;
@@ -59,7 +60,9 @@ internal static class MovieQueries
 
         if (filter.Tags is { Count: > 0 } tags)
         {
-            items = items.Where(item => item.Tags.Any(tag => tags.Contains(tag)));
+            items = filter.TagMatch == TagMatch.All
+                ? items.Where(item => tags.All(tag => item.Tags.Contains(tag)))
+                : items.Where(item => item.Tags.Any(tag => tags.Contains(tag)));
         }
 
         var genreIds = filter.GenreIds.Distinct().ToList();

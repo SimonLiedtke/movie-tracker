@@ -312,6 +312,7 @@ paths:
           in: query
           schema: { type: string, format: uuid }
         - $ref: '#/components/parameters/TagFilter'
+        - $ref: '#/components/parameters/TagMatch'
         - name: ratingFrom
           in: query
           description: |
@@ -433,7 +434,7 @@ paths:
         With `addedFrom` and/or `addedTo`, only items added to the watchlist in this period are listed.
         With `runtimeFrom` and/or `runtimeTo`, only movies of this length in minutes are listed.
         With `search`, only movies with this text in their title or original title are listed.
-        With `tag`, only items with any of these tags are listed.
+        With `tag`, only items with any or all of these tags are listed (see `tagMatch`).
         All filters apply together.
         `totalCount` counts the matching items only; `unfilteredCount` all items.
       parameters:
@@ -491,6 +492,7 @@ paths:
           description: Only movies whose title or original title contains this text (any case; blank means no search).
           schema: { type: string, maxLength: 200 }
         - $ref: '#/components/parameters/TagFilter'
+        - $ref: '#/components/parameters/TagMatch'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
@@ -661,13 +663,23 @@ components:
       name: tag
       in: query
       description: |
-        Only items with any of these tags; repeat the parameter to select several (`tag=cinema&tag=horror`).
+        Only items with these tags (see `tagMatch`); repeat the parameter to select several (`tag=cinema&tag=horror`).
         Case does not matter, and blank values are ignored.
       style: form
       explode: true
       schema:
         type: array
         items: { type: string, maxLength: 50 }
+    TagMatch:
+      name: tagMatch
+      in: query
+      description: |
+        How several `tag`s are combined: `any` lists items with at least one of the tags,
+        `all` only items that have every one of them. Without `tag` it has no effect.
+      schema:
+        type: string
+        enum: [any, all]
+        default: any
     Page:
       name: page
       in: query

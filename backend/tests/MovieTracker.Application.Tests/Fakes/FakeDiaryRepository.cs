@@ -21,7 +21,8 @@ public sealed class FakeDiaryRepository(FakeMovieRepository movies) : IDiaryRepo
             .Where(entry => filter.From is null || entry.WatchedOn >= filter.From)
             .Where(entry => filter.To is null || entry.WatchedOn <= filter.To)
             .Where(entry => filter.MovieId is null || entry.MovieId == filter.MovieId)
-            .Where(entry => filter.Tags is null or { Count: 0 } || entry.Tags.Any(filter.Tags.Contains))
+            .Where(entry => filter.Tags is null or { Count: 0 }
+                || (filter.TagMatch == TagMatch.All ? filter.Tags.All(entry.Tags.Contains) : entry.Tags.Any(filter.Tags.Contains)))
             .Where(entry => filter.RatingFrom is null || entry.Rating?.HalfStars >= filter.RatingFrom.Value.HalfStars)
             .Where(entry => filter.RatingTo is null || entry.Rating?.HalfStars <= filter.RatingTo.Value.HalfStars)
             .ToList();

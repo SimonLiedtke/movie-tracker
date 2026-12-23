@@ -32,7 +32,9 @@ internal sealed class DiaryRepository(MovieTrackerDbContext db) : IDiaryReposito
 
         if (filter.Tags is { Count: > 0 } tags)
         {
-            entries = entries.Where(entry => entry.Tags.Any(tag => tags.Contains(tag)));
+            entries = filter.TagMatch == TagMatch.All
+                ? entries.Where(entry => tags.All(tag => entry.Tags.Contains(tag)))
+                : entries.Where(entry => entry.Tags.Any(tag => tags.Contains(tag)));
         }
 
         if (filter.RatingFrom is not null || filter.RatingTo is not null)

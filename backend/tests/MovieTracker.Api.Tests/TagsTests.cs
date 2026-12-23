@@ -141,7 +141,47 @@ public sealed class TagsTests(ApiFactory factory) : ApiTestBase(factory)
         Assert.Empty(await ReadAsync<List<string>>(response, HttpStatusCode.OK));
     }
 
+    [Fact]
+    public async Task Diary_entries_with_all_of_the_selected_tags_are_listed()
+    {
+        var movie = await CreateMovieAsync();
+        await CreateDiaryEntryAsync(movie.Id, "2026-10-29", tags: ["horror", "cinema", "late"]);
+        await CreateDiaryEntryAsync(movie.Id, "2026-10-30", tags: ["horror"]);
+        await CreateDiaryEntryAsync(movie.Id, "2026-10-31", tags: ["cinema"]);
+
+        var result = await GetAsync<PagedResponse<DiaryEntryResponse>>(
+            "/api/diary-entries?tag=Horror&tag=cinema&tagMatch=all");
+
+        Assert.Equal("2026-10-29", Assert.Single(result.Items).WatchedOn.ToString("yyyy-MM-dd"));
+        Assert.Equal(1, result.TotalCount);
+    }
+
+    [Theory]
+    [InlineData("/api/diary-entries")]
+    [InlineData("/api/watchlist")]
+    public async Task An_unknown_tag_match_is_rejected(string list)
+    {
+        var response = await Client.GetAsync($"{list}?tag=a&tagMatch=some", Ct);
+
+        var problem = await ReadValidationProblemAsync(response);
+        Assert.Contains("tagMatch", problem.Errors.Keys);
+    }
+
     // --- Watchlist
+
+    [Fact]
+    public async Task Watchlist_items_with_all_of_the_selected_tags_are_listed()
+    {
+        var alien = await CreateMovieAsync("Alien");
+        var heat = await CreateMovieAsync("Heat");
+        await PutWatchlistAsync(alien.Id, ["weekend", "horror", "late"]);
+        await PutWatchlistAsync(heat.Id, ["weekend"]);
+
+        var result = await GetAsync<WatchlistPageResponse>("/api/watchlist?tag=weekend&tag=horror&tagMatch=all");
+
+        Assert.Equal(["Alien"], result.Items.Select(item => item.Movie.Title));
+        Assert.Equal(2, result.UnfilteredCount);
+    }
 
     [Fact]
     public async Task Watchlist_items_with_any_of_the_selected_tags_are_listed()

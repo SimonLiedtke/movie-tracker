@@ -3,6 +3,7 @@ using System.Net.Mime;
 using Microsoft.AspNetCore.Mvc;
 using MovieTracker.Api.Auth;
 using MovieTracker.Api.Contracts;
+using MovieTracker.Application;
 using MovieTracker.Application.Diary;
 using MovieTracker.Domain.Diary;
 using MovieTracker.Domain.Tags;
@@ -15,7 +16,8 @@ namespace MovieTracker.Api.Controllers;
 public sealed class DiaryEntriesController(DiaryService diary) : ControllerBase
 {
     /// <summary>
-    /// With <paramref name="tag"/> (repeatable), only entries with any of these tags (case does not matter). With <paramref name="ratingFrom"/>
+    /// With <paramref name="tag"/> (repeatable), only entries with any (<c>tagMatch=any</c>, the default) or all
+    /// (<c>tagMatch=all</c>) of these tags (case does not matter). With <paramref name="ratingFrom"/>
     /// and/or <paramref name="ratingTo"/> (in half stars), only entries rated in this range; unrated entries are left out.
     /// </summary>
     [HttpGet(Name = "listDiaryEntries")]
@@ -26,6 +28,7 @@ public sealed class DiaryEntriesController(DiaryService diary) : ControllerBase
         [FromQuery(Name = "to")] DateOnly? toDate,
         [FromQuery] Guid? movieId,
         [FromQuery, TagFilter] string[]? tag = null,
+        [FromQuery, AllowedValues("any", "all")] string tagMatch = "any",
         [FromQuery, Range(Rating.MinHalfStars, Rating.MaxHalfStars)] int? ratingFrom = null,
         [FromQuery, Range(Rating.MinHalfStars, Rating.MaxHalfStars)] int? ratingTo = null,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
@@ -50,7 +53,8 @@ public sealed class DiaryEntriesController(DiaryService diary) : ControllerBase
             movieId,
             TagList.Normalize(tag),
             ratingFrom is { } lowest ? new Rating(lowest) : null,
-            ratingTo is { } highest ? new Rating(highest) : null);
+            ratingTo is { } highest ? new Rating(highest) : null,
+            tagMatch == "all" ? TagMatch.All : TagMatch.Any);
         var result = await diary.ListAsync(User.GetUserId(), filter, page, pageSize, cancellationToken);
         return result.ToResponse(entry => entry.ToResponse());
     }

@@ -137,8 +137,8 @@ Diary entries and watchlist items can be tagged with free text, e.g. `cinema`, `
 In the frontends, the tags are a comma-separated field of the diary form and of the watchlist's note editor
 ("Edit note and tags"). A tag is shown as a small label next to its entry; clicking it lists everything with this tag
 (`?tag=…` on the diary and the watchlist). The tag filter of both pages shows every tag of the diary or of the
-watchlist (`GET /api/diary-entries/tags`, `GET /api/watchlist/tags`); several can be selected, and everything with
-any of them is listed (`?tag=…&tag=…`).
+watchlist (`GET /api/diary-entries/tags`, `GET /api/watchlist/tags`); several can be selected. A switch lists everything
+with any of them (the default, `?tag=…&tag=…`) or only what has all of them (`&tagMatch=all`).
 
 - Tags are stored trimmed, in lower case, without duplicates and in alphabetical order: `Sci-Fi ` and `sci-fi` are the
   same tag. An entry has at most 20 different tags of at most 50 characters each, without commas.
