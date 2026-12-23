@@ -75,8 +75,9 @@ export class Tags {
 /** The tag filter of a list: every tag there is, each of which can be selected or deselected. */
 @Component({
   selector: 'app-tag-filter',
-  template: `<div class="field">
-    <span class="label" id="tag-filter-label">Tags</span>
+  // The element itself is the field, so that it keeps its distance to what follows.
+  host: { class: 'field is-block' },
+  template: `<span class="label" id="tag-filter-label">Tags</span>
     @if (options().length) {
       <div class="buttons are-small mb-0" role="group" aria-labelledby="tag-filter-label">
         @for (tag of options(); track tag) {
@@ -93,8 +94,7 @@ export class Tags {
       </div>
     } @else {
       <p class="is-size-7 has-text-grey">No tags yet.</p>
-    }
-  </div>`,
+    }`,
 })
 export class TagFilter {
   /** The tags to choose from. */
