@@ -18,6 +18,7 @@ import {
   Genre,
   GenreMatch,
   MovieRef,
+  TagMatch,
   WatchlistItem,
   WatchlistPage,
   WatchlistQuery,
@@ -101,6 +102,7 @@ function requestKey(query: WatchlistQuery): string {
     ...query,
     genreMatch: query.genreIds?.length ? query.genreMatch : null,
     search: query.search?.trim(),
+    tagMatch: query.tag ? query.tagMatch : undefined,
   });
 }
 
@@ -118,6 +120,7 @@ function parseQuery(params: ParamMap): WatchlistQuery {
     // Not trimmed: the field shows the URL's value, and trimming would eat spaces while typing.
     search: params.get('search')?.trim() ? params.get('search')! : undefined,
     tag: filterTags(params.getAll('tag')),
+    tagMatch: params.get('tagMatch') === 'all' ? 'all' : undefined,
     page: Number(params.get('page')) || 1,
     pageSize: PAGE_SIZE,
   };
@@ -188,13 +191,16 @@ export class Watchlist {
       runtimeTo,
       search,
       tag,
+      tagMatch,
     } = this.query();
     const genreText = this.hasGenres()
       ? `with ${genreMatch === 'all' ? 'all' : 'any'} of the selected genres`
       : undefined;
     return [
       search ? `matching "${search.trim()}"` : undefined,
-      tag ? `tagged ${tag.map((t) => `"${t}"`).join(' or ')}` : undefined,
+      tag
+        ? `tagged ${tag.map((t) => `"${t}"`).join(tagMatch === 'all' ? ' and ' : ' or ')}`
+        : undefined,
       genreText,
       describeRuntime(runtimeFrom, runtimeTo),
       describePeriod('released', releasedFrom, releasedTo),
@@ -291,6 +297,10 @@ export class Watchlist {
     this.updateFilter({ tag: tags.length ? tags : undefined });
   }
 
+  protected setTagMatch(match: TagMatch): void {
+    this.updateFilter({ tagMatch: match === 'all' ? 'all' : undefined });
+  }
+
   protected onRuntime(key: 'runtimeFrom' | 'runtimeTo', value: string): void {
     this.updateFilter({ [key]: value || undefined });
   }
@@ -327,6 +337,7 @@ export class Watchlist {
       runtimeTo: undefined,
       search: undefined,
       tag: undefined,
+      tagMatch: undefined,
     });
   }
 

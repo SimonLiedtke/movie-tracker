@@ -107,8 +107,10 @@ export interface DiaryQuery {
   from?: string;
   to?: string;
   movieId?: string;
-  /** Only entries with any of these tags (case does not matter). */
+  /** Only entries with these tags (case does not matter), see `tagMatch`. */
   tag?: string[];
+  /** How the tags are combined. Default: `any`. */
+  tagMatch?: TagMatch;
   /** Only entries rated at least this, in half stars (1-10). Unrated entries do not match. */
   ratingFrom?: number;
   /** Only entries rated at most this, in half stars (1-10). Unrated entries do not match. */
@@ -171,6 +173,9 @@ export interface PageQuery {
 /** `any`: at least one of the genres, `all`: every one of them. */
 export type GenreMatch = 'any' | 'all';
 
+/** How several tags of a filter are combined. */
+export type TagMatch = 'any' | 'all';
+
 export interface WatchlistQuery extends PageQuery {
   /** Only movies with these genres; all movies if empty. */
   genreIds?: number[];
@@ -190,8 +195,10 @@ export interface WatchlistQuery extends PageQuery {
   runtimeTo?: number;
   /** Only movies whose title or original title contains this text. */
   search?: string;
-  /** Only items with any of these tags (case does not matter). */
+  /** Only items with these tags (case does not matter), see `tagMatch`. */
   tag?: string[];
+  /** How the tags are combined. Default: `any`. */
+  tagMatch?: TagMatch;
 }
 
 export interface User {

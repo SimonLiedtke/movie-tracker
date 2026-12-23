@@ -201,8 +201,13 @@ public class WatchlistTests : AppTest
             "?page=1&pageSize=20&tag=classic&tag=weekend", Backend.Last(HttpMethod.Get, "/api/watchlist").Query));
         app.WaitForAssertion(() => Assert.Contains("tagged \"classic\" or \"weekend\"", Count(app)));
 
+        app.FindAll("[aria-labelledby=tag-match-label] button")[1].Click();
+        Assert.Equal("/watchlist?tag=classic&tag=weekend&tagMatch=all", CurrentUrl);
+        app.WaitForAssertion(() => Assert.Contains("tagged \"classic\" and \"weekend\"", Count(app)));
+        app.WaitForAssertion(() => Assert.EndsWith("&tagMatch=all", Backend.Last(HttpMethod.Get, "/api/watchlist").Query));
+
         Buttons()[0].Click();
-        Assert.Equal("/watchlist?tag=weekend", CurrentUrl);
+        Assert.Equal("/watchlist?tagMatch=all&tag=weekend", CurrentUrl);
     }
 
     [Fact]

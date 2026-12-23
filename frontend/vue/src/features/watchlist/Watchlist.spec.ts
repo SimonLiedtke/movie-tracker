@@ -1347,6 +1347,24 @@ describe('Watchlist', () => {
       expect(selectedTags(page)).toEqual([]);
     });
 
+    it('lists what has all of the selected tags, and says so', async () => {
+      const { page } = await openWith(
+        [TAGGED],
+        '/watchlist?tag=horror&tag=weekend',
+        paged([TAGGED], { unfilteredCount: 5 }),
+        '&tag=horror&tag=weekend',
+      );
+
+      await buttonOf(page, 'All of them', 0).trigger('click');
+      await flushPromises();
+      listRequest(1, '&tag=horror&tag=weekend&tagMatch=all').flush(
+        paged([TAGGED], { unfilteredCount: 5 }),
+      );
+      await flushPromises();
+
+      expect(text(page)).toContain('tagged "horror" and "weekend"');
+    });
+
     it('edits the note and the tags together', async () => {
       const { page } = await openWith([TAGGED, HEAT]);
 

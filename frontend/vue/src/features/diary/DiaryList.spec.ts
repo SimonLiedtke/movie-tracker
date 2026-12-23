@@ -180,6 +180,33 @@ describe('DiaryList', () => {
       expect(page.findAll('button').map((button) => button.text())).toContain('Clear');
     });
 
+    it('lists what has any of the selected tags, or all of them', async () => {
+      const { page, router } = await openWith(
+        ENTRIES,
+        '/diary?tag=cinema&tag=horror',
+        'tag=cinema&tag=horror&page=1&pageSize=25',
+        ['cinema', 'horror'],
+      );
+      const match = (label: string) =>
+        page
+          .findAll('[aria-labelledby=tag-match-label] button')
+          .find((button) => button.text() === label)!;
+      expect(match('Any of them').attributes('aria-pressed')).toBe('true');
+
+      await match('All of them').trigger('click');
+      await flushPromises();
+      diaryRequest('tag=cinema&tag=horror&page=1&pageSize=25&tagMatch=all').flush(paged([]));
+      await flushPromises();
+      expect(match('All of them').attributes('aria-pressed')).toBe('true');
+      expect(router.currentRoute.value.query['tagMatch']).toBe('all');
+
+      await match('Any of them').trigger('click');
+      await flushPromises();
+      diaryRequest('tag=cinema&tag=horror&page=1&pageSize=25').flush(paged(ENTRIES));
+      await flushPromises();
+      expect(router.currentRoute.value.query['tagMatch']).toBeUndefined();
+    });
+
     it('highlights the tags of the filter', async () => {
       const { page } = await openWith(TAGGED, '/diary?tag=horror', 'tag=horror&page=1&pageSize=25');
 

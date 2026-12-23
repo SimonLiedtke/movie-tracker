@@ -17,10 +17,41 @@
     {
         <p class="is-size-7 has-text-grey">No tags yet.</p>
     }
+    @if (Options().Count > 0)
+    {
+        <div class="is-flex is-flex-wrap-wrap is-align-items-center mt-2">
+            <span class="mr-3" id="tag-match-label">Show @Items with</span>
+            <div class="buttons has-addons are-small mb-0" role="group" aria-labelledby="tag-match-label">
+                @foreach (var option in MatchOptions)
+                {
+                    var selected = Match == option.Value;
+                    <button type="button" class="button mb-0 @(selected ? "is-link is-selected" : null)"
+                            aria-pressed="@(selected ? "true" : "false")" @key="option.Value"
+                            @onclick="() => OnMatchChange.InvokeAsync(option.Value)">
+                        @option.Label
+                    </button>
+                }
+            </div>
+        </div>
+    }
 </div>
 
-@* The tag filter of a list: every tag there is, each of which can be selected or deselected. *@
+@* The tag filter of a list: every tag there is, each of which can be selected or deselected, and whether the list
+   shows what has any or all of the selected ones. *@
 @code {
+    private static readonly (TagMatch Value, string Label)[] MatchOptions =
+    [
+        (TagMatch.Any, "Any of them"),
+        (TagMatch.All, "All of them"),
+    ];
+
+    [Parameter] public TagMatch Match { get; set; }
+
+    [Parameter] public EventCallback<TagMatch> OnMatchChange { get; set; }
+
+    /// <summary>What the list shows, e.g. "movies".</summary>
+    [Parameter, EditorRequired] public string Items { get; set; } = "";
+
     /// <summary>The tags to choose from.</summary>
     [Parameter] public IEnumerable<string> Available { get; set; } = [];
 

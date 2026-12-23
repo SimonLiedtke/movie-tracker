@@ -36,6 +36,7 @@ export const diaryListProps = (route: RouteLocationNormalized) => ({
   from: queryString(route.query['from']),
   to: queryString(route.query['to']),
   tag: queryStrings(route.query['tag']),
+  tagMatch: queryString(route.query['tagMatch']),
   ratingFrom: queryString(route.query['ratingFrom']),
   ratingTo: queryString(route.query['ratingTo']),
   page: queryString(route.query['page']),
@@ -59,6 +60,7 @@ export const watchlistProps = (route: RouteLocationNormalized) => ({
   runtimeTo: queryString(route.query['runtimeTo']),
   search: queryString(route.query['search']),
   tag: queryStrings(route.query['tag']),
+  tagMatch: queryString(route.query['tagMatch']),
   page: queryString(route.query['page']),
 });
 

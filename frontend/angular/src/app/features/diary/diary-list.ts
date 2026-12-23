@@ -4,7 +4,7 @@ import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, startWith, switchMap, tap } from 'rxjs';
 import { DiaryApi } from '../../core/api/api';
 import { ApiError, toApiError } from '../../core/api/api-error';
-import { DiaryEntry, DiaryQuery, PagedResponse } from '../../core/api/models';
+import { DiaryEntry, DiaryQuery, PagedResponse, TagMatch } from '../../core/api/models';
 import { formatDate, formatDay, formatMonth, yearOf } from '../../shared/dates';
 import { ErrorNotification } from '../../shared/error-notification';
 import { Pagination } from '../../shared/pagination';
@@ -18,6 +18,8 @@ function parseQuery(params: ParamMap): DiaryQuery {
     from: params.get('from') ?? undefined,
     to: params.get('to') ?? undefined,
     tag: filterTags(params.getAll('tag')),
+    // "any" is the default, so it is not sent.
+    tagMatch: params.get('tagMatch') === 'all' ? 'all' : undefined,
     ratingFrom: Number(params.get('ratingFrom')) || undefined,
     ratingTo: Number(params.get('ratingTo')) || undefined,
     page: Number(params.get('page')) || 1,
@@ -120,6 +122,13 @@ export class DiaryList {
   protected onTags(tags: string[]): void {
     this.router.navigate([], {
       queryParams: { tag: tags.length ? tags : undefined, page: undefined },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected onTagMatch(match: TagMatch): void {
+    this.router.navigate([], {
+      queryParams: { tagMatch: match === 'all' ? 'all' : undefined, page: undefined },
       queryParamsHandling: 'merge',
     });
   }

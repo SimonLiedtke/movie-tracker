@@ -7,6 +7,7 @@ import type {
   Genre,
   GenreMatch,
   MovieRef,
+  TagMatch,
   WatchlistItem,
   WatchlistPage,
   WatchlistQuery,
@@ -51,6 +52,7 @@ const props = defineProps<{
   runtimeTo?: string;
   search?: string;
   tag?: string[];
+  tagMatch?: string;
   page?: string;
 }>();
 
@@ -76,6 +78,7 @@ const query = computed<WatchlistQuery>(() => ({
   // Not trimmed: the field shows the URL's value, and trimming would eat spaces while typing.
   search: props.search?.trim() ? props.search : undefined,
   tag: filterTags(props.tag),
+  tagMatch: props.tagMatch === 'all' ? 'all' : undefined,
   page: Number(props.page) || 1,
   pageSize: PAGE_SIZE,
 }));
@@ -133,13 +136,16 @@ const filterDescription = computed(() => {
     runtimeTo,
     search,
     tag,
+    tagMatch,
   } = query.value;
   const genreText = hasGenres.value
     ? `with ${genreMatch === 'all' ? 'all' : 'any'} of the selected genres`
     : undefined;
   return [
     search ? `matching "${search.trim()}"` : undefined,
-    tag ? `tagged ${tag.map((t) => `"${t}"`).join(' or ')}` : undefined,
+    tag
+      ? `tagged ${tag.map((t) => `"${t}"`).join(tagMatch === 'all' ? ' and ' : ' or ')}`
+      : undefined,
     genreText,
     describeRuntime(runtimeFrom, runtimeTo),
     describePeriod('released', releasedFrom, releasedTo),
@@ -220,6 +226,7 @@ const requestKey = computed(() =>
     ...query.value,
     genreMatch: hasGenres.value ? query.value.genreMatch : null,
     search: query.value.search?.trim(),
+    tagMatch: query.value.tag ? query.value.tagMatch : undefined,
   }),
 );
 
@@ -252,6 +259,10 @@ function genreFilterLink(genre: Genre): RouteLocationRaw {
 
 function onTags(tags: string[]): void {
   updateFilter({ tag: tags });
+}
+
+function setTagMatch(match: TagMatch): void {
+  updateFilter({ tagMatch: match === 'all' ? 'all' : undefined });
 }
 
 function onRuntime(key: 'runtimeFrom' | 'runtimeTo', value: string): void {
@@ -287,6 +298,7 @@ function clearFilter(): void {
     runtimeTo: undefined,
     search: undefined,
     tag: [],
+    tagMatch: undefined,
   });
 }
 
@@ -416,7 +428,14 @@ async function remove(item: WatchlistItem): Promise<void> {
         />
       </div>
     </div>
-    <TagFilter :tags="availableTags" :selected="query.tag ?? []" @change="onTags" />
+    <TagFilter
+      :tags="availableTags"
+      :selected="query.tag ?? []"
+      :match="query.tagMatch ?? 'any'"
+      items="movies"
+      @change="onTags"
+      @match-change="setTagMatch"
+    />
     <div class="field">
       <label class="label" id="genre-label">Genres</label>
       <div class="buttons are-small" role="group" aria-labelledby="genre-label">

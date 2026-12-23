@@ -102,6 +102,7 @@ public sealed class DiaryApi(ApiClient client)
                 ("to", query.To),
                 ("movieId", query.MovieId),
                 ("tag", query.Tag),
+                ("tagMatch", query.Tag is { Count: > 0 } && query.TagMatch == TagMatch.All ? "all" : null),
                 ("ratingFrom", query.RatingFrom),
                 ("ratingTo", query.RatingTo),
                 ("page", query.Page),
@@ -143,7 +144,8 @@ public sealed class WatchlistApi(ApiClient client)
                 ("runtimeFrom", query.RuntimeFrom),
                 ("runtimeTo", query.RuntimeTo),
                 ("search", query.Search?.Trim()),
-                ("tag", query.Tag)),
+                ("tag", query.Tag),
+                ("tagMatch", query.Tag is { Count: > 0 } && query.TagMatch == TagMatch.All ? "all" : null)),
             ApiJson.Default.WatchlistPage);
     }
 

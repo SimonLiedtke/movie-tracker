@@ -915,6 +915,23 @@ describe('Watchlist genre filter', () => {
       expect(selectedTags()).toEqual([]);
     });
 
+    it('lists what has all of the selected tags, and says so', async () => {
+      await open(
+        '/watchlist?tag=horror&tag=weekend',
+        '&tag=horror&tag=weekend',
+        paged([TAGGED], { unfilteredCount: 5 }),
+      );
+
+      await click(
+        buttonLabelled('tag-match-label', 'All of them'),
+        '/watchlist?tag=horror&tag=weekend&tagMatch=all',
+        '&tag=horror&tag=weekend&tagMatch=all',
+        paged([TAGGED], { unfilteredCount: 5 }),
+      );
+
+      expect(text()).toContain('tagged "horror" and "weekend"');
+    });
+
     it('edits the note and the tags together', async () => {
       await open('/watchlist', '', paged([TAGGED, HEAT]));
 

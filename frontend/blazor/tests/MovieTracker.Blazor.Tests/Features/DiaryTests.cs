@@ -55,6 +55,26 @@ public class DiaryListTests : AppTest
     }
 
     [Fact]
+    public async Task Entries_with_any_or_all_of_the_selected_tags_are_listed()
+    {
+        var app = await OpenAsync("/diary?tag=cinema&tag=date%20night");
+        IElement Match(string label) => app.FindAll("[aria-labelledby=tag-match-label] button")
+            .Single(button => button.TextContent.Trim() == label);
+        app.WaitForAssertion(() => Assert.Equal("true", Match("Any of them").GetAttribute("aria-pressed")));
+
+        Match("All of them").Click();
+
+        Assert.Equal("/diary?tag=cinema&tag=date%20night&tagMatch=all", CurrentUrl);
+        Assert.Equal("true", Match("All of them").GetAttribute("aria-pressed"));
+        app.WaitForAssertion(() => Assert.Equal(
+            "?tag=cinema&tag=date%20night&tagMatch=all&page=1&pageSize=25",
+            Backend.Last(HttpMethod.Get, "/api/diary-entries").Query));
+
+        Match("Any of them").Click();
+        Assert.Equal("/diary?tag=cinema&tag=date%20night", CurrentUrl);
+    }
+
+    [Fact]
     public async Task A_selected_tag_that_no_entry_has_can_be_deselected()
     {
         var app = await OpenAsync("/diary?tag=Gone");

@@ -99,6 +99,9 @@
     [tags]="knownTags()"
     [selected]="query().tag ?? []"
     (selectedChange)="onTags($event)"
+    items="entries"
+    [match]="query().tagMatch ?? 'any'"
+    (matchChange)="onTagMatch($event)"
   />
 </div>
 

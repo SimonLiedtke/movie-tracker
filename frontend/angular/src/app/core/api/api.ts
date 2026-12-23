@@ -93,9 +93,10 @@ export class MoviesApi {
 export class DiaryApi {
   private readonly http = inject(HttpClient);
 
-  list(query: DiaryQuery = {}): Observable<PagedResponse<DiaryEntry>> {
+  list({ tagMatch, ...query }: DiaryQuery = {}): Observable<PagedResponse<DiaryEntry>> {
     return this.http.get<PagedResponse<DiaryEntry>>(`${BASE}/diary-entries`, {
-      params: toHttpParams(query),
+      // The match mode means nothing without tags.
+      params: toHttpParams({ ...query, tagMatch: query.tag?.length ? tagMatch : undefined }),
     });
   }
 
@@ -136,6 +137,7 @@ export class WatchlistApi {
     runtimeTo,
     search,
     tag,
+    tagMatch,
     ...paging
   }: WatchlistQuery = {}): Observable<WatchlistPage> {
     const filtered = genreIds !== undefined && genreIds.length > 0;
@@ -152,6 +154,7 @@ export class WatchlistApi {
         runtimeTo,
         search: search?.trim(),
         tag,
+        tagMatch: tag?.length ? tagMatch : undefined,
       }),
     });
   }

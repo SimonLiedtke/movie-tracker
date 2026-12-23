@@ -29,6 +29,9 @@
     [tags]="availableTags()"
     [selected]="query().tag ?? []"
     (selectedChange)="onTags($event)"
+    items="movies"
+    [match]="query().tagMatch ?? 'any'"
+    (matchChange)="setTagMatch($event)"
   />
   <div class="field">
     <label class="label" id="genre-label">Genres</label>

@@ -3,7 +3,7 @@ import { computed, onWatcherCleanup, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useApi } from '../../core/api/api';
 import { toApiError, type ApiError } from '../../core/api/api-error';
-import type { DiaryEntry, DiaryQuery, PagedResponse } from '../../core/api/models';
+import type { DiaryEntry, DiaryQuery, PagedResponse, TagMatch } from '../../core/api/models';
 import { formatDate, formatDay, formatMonth, monthOf, yearOf } from '../../shared/dates';
 import ErrorNotification from '../../shared/ErrorNotification.vue';
 import Pagination from '../../shared/Pagination.vue';
@@ -28,6 +28,7 @@ const props = defineProps<{
   from?: string;
   to?: string;
   tag?: string[];
+  tagMatch?: string;
   ratingFrom?: string;
   ratingTo?: string;
   page?: string;
@@ -40,6 +41,8 @@ const query = computed<DiaryQuery>(() => ({
   from: props.from,
   to: props.to,
   tag: filterTags(props.tag),
+  // "any" is the default, so it is not sent.
+  tagMatch: props.tagMatch === 'all' ? 'all' : undefined,
   ratingFrom: Number(props.ratingFrom) || undefined,
   ratingTo: Number(props.ratingTo) || undefined,
   page: Number(props.page) || 1,
@@ -136,6 +139,15 @@ function onFilter(key: 'from' | 'to' | 'ratingFrom' | 'ratingTo', value: string)
 function onTags(tags: string[]): void {
   router.push({
     query: mergeQuery(router.currentRoute.value.query, { tag: tags, page: undefined }),
+  });
+}
+
+function onTagMatch(match: TagMatch): void {
+  router.push({
+    query: mergeQuery(router.currentRoute.value.query, {
+      tagMatch: match === 'all' ? 'all' : undefined,
+      page: undefined,
+    }),
   });
 }
 
@@ -260,7 +272,14 @@ async function deleteEntry(entry: DiaryEntry): Promise<void> {
         <button class="button is-light" @click="clearFilters">Clear</button>
       </div>
     </div>
-    <TagFilter :tags="knownTags" :selected="query.tag ?? []" @change="onTags" />
+    <TagFilter
+      :tags="knownTags"
+      :selected="query.tag ?? []"
+      :match="query.tagMatch ?? 'any'"
+      items="entries"
+      @change="onTags"
+      @match-change="onTagMatch"
+    />
   </div>
 
   <ErrorNotification :error="error" @dismiss="error = null" />

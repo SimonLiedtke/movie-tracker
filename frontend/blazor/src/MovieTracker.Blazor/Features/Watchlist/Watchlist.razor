@@ -21,7 +21,8 @@
                    value="@searchText" @oninput="OnSearch" />
         </div>
     </div>
-    <TagFilter Available="AvailableTags()" Selected="query.Tag ?? []" OnChange="OnTags" />
+    <TagFilter Available="AvailableTags()" Selected="query.Tag ?? []" OnChange="OnTags"
+               Match="query.TagMatch ?? TagMatch.Any" Items="movies" OnMatchChange="SetTagMatch" />
     <div class="field">
         <label class="label" id="genre-label">Genres</label>
         <div class="buttons are-small" role="group" aria-labelledby="genre-label">
@@ -285,6 +286,8 @@ else if (loading)
 
     [SupplyParameterFromQuery(Name = "tag")] public string[]? Tag { get; set; }
 
+    [SupplyParameterFromQuery(Name = "tagMatch")] public string? TagMatchText { get; set; }
+
     [SupplyParameterFromQuery(Name = "page")] public string? PageText { get; set; }
 
     private WatchlistQuery query = new(GenreIds: [], GenreMatch: GenreMatch.Any);
@@ -353,6 +356,7 @@ else if (loading)
             // Not trimmed: the field shows the URL's value, and trimming would eat spaces while typing.
             Search: string.IsNullOrWhiteSpace(Search) ? null : Search,
             Tag: Tags.Filter(Tag),
+            TagMatch: TagMatchText == "all" ? TagMatch.All : null,
             Page: Parse.Page(PageText),
             PageSize: PageSize);
 
@@ -367,7 +371,8 @@ else if (loading)
             string.Join(',', query.GenreIds!),
             HasGenres ? query.GenreMatch : "",
             query.ReleasedFrom, query.ReleasedTo, query.AddedFrom, query.AddedTo,
-            query.RuntimeFrom, query.RuntimeTo, query.Search?.Trim(), string.Join(',', query.Tag ?? []), query.Page);
+            query.RuntimeFrom, query.RuntimeTo, query.Search?.Trim(), string.Join(',', query.Tag ?? []),
+            query.Tag is null ? null : query.TagMatch, query.Page);
         if (key == loadedKey)
         {
             return;
@@ -441,7 +446,7 @@ else if (loading)
         return string.Join(", ", new[]
         {
             query.Search is { } search ? $"matching \"{search.Trim()}\"" : null,
-            query.Tag is { } tags ? $"tagged {string.Join(" or ", tags.Select(tag => $"\"{tag}\""))}" : null,
+            query.Tag is { } tags ? $"tagged {string.Join(query.TagMatch == TagMatch.All ? " and " : " or ", tags.Select(tag => $"\"{tag}\""))}" : null,
             genreText,
             DescribeRuntime(query.RuntimeFrom, query.RuntimeTo),
             DescribePeriod("released", query.ReleasedFrom, query.ReleasedTo),
@@ -510,6 +515,9 @@ else if (loading)
 
     private void OnTags(IReadOnlyList<string> tags) => UpdateFilter(false, ("tag", tags));
 
+    private void SetTagMatch(TagMatch match) =>
+        UpdateFilter(false, ("tagMatch", match == TagMatch.All ? "all" : null));
+
     private void OnRuntimeFrom(ChangeEventArgs args) => UpdateFilter(false, ("runtimeFrom", args.Value?.ToString()));
 
     private void OnRuntimeTo(ChangeEventArgs args) => UpdateFilter(false, ("runtimeTo", args.Value?.ToString()));
@@ -535,7 +543,7 @@ else if (loading)
         false,
         ("genreId", null), ("genreMatch", null), ("releasedFrom", null), ("releasedTo", null),
         ("addedFrom", null), ("addedTo", null), ("runtimeFrom", null), ("runtimeTo", null),
-        ("search", null), ("tag", null));
+        ("search", null), ("tag", null), ("tagMatch", null));
 
     private void UpdateFilter(bool replace, params (string Key, object? Value)[] changes) =>
         Navigation.NavigateTo(Navigation.UrlWith([.. changes, ("page", null)]), replace: replace);

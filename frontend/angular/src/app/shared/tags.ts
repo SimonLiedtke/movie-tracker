@@ -1,5 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { TagMatch } from '../core/api/models';
 
 /** The server accepts at most this many different tags per entry, each at most this long. */
 export const MAX_TAGS = 20;
@@ -72,7 +73,15 @@ export class Tags {
   readonly active = input<readonly string[]>();
 }
 
-/** The tag filter of a list: every tag there is, each of which can be selected or deselected. */
+const TAG_MATCH_OPTIONS: { value: TagMatch; label: string }[] = [
+  { value: 'any', label: 'Any of them' },
+  { value: 'all', label: 'All of them' },
+];
+
+/**
+ * The tag filter of a list: every tag there is, each of which can be selected or deselected, and
+ * whether the list shows what has any or all of the selected ones.
+ */
 @Component({
   selector: 'app-tag-filter',
   // The element itself is the field, so that it keeps its distance to what follows.
@@ -92,6 +101,27 @@ export class Tags {
           </button>
         }
       </div>
+      <div class="is-flex is-flex-wrap-wrap is-align-items-center mt-2">
+        <span class="mr-3" id="tag-match-label">Show {{ items() }} with</span>
+        <div
+          class="buttons has-addons are-small mb-0"
+          role="group"
+          aria-labelledby="tag-match-label"
+        >
+          @for (option of matchOptions; track option.value) {
+            <button
+              type="button"
+              class="button mb-0"
+              [class.is-link]="match() === option.value"
+              [class.is-selected]="match() === option.value"
+              [attr.aria-pressed]="match() === option.value"
+              (click)="matchChange.emit(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
+      </div>
     } @else {
       <p class="is-size-7 has-text-grey">No tags yet.</p>
     }`,
@@ -101,6 +131,12 @@ export class TagFilter {
   readonly tags = input.required<readonly string[]>();
   readonly selected = input.required<readonly string[]>();
   readonly selectedChange = output<string[]>();
+  readonly match = input.required<TagMatch>();
+  readonly matchChange = output<TagMatch>();
+  /** What the list shows, e.g. "movies". */
+  readonly items = input.required<string>();
+
+  protected readonly matchOptions = TAG_MATCH_OPTIONS;
 
   /** A selected tag is offered even if nothing has it (any more), so that it can be deselected. */
   protected readonly options = computed(() =>

@@ -68,6 +68,29 @@ describe('Diary tag filter', () => {
     expect(TestBed.inject(Router).url).toBe('/diary');
   });
 
+  it('lists what has any of the selected tags, or all of them', async () => {
+    await open('/diary?tag=cinema&tag=horror', 'tag=cinema&tag=horror&', ['cinema', 'horror']);
+    const match = (label: string) =>
+      Array.from(
+        page().querySelectorAll<HTMLButtonElement>('[aria-labelledby=tag-match-label] button'),
+      ).find((b) => b.textContent!.trim() === label)!;
+    expect(match('Any of them').getAttribute('aria-pressed')).toBe('true');
+
+    match('All of them').click();
+    await harness.fixture.whenStable();
+    http
+      .expectOne('/api/diary-entries?tag=cinema&tag=horror&page=1&pageSize=25&tagMatch=all')
+      .flush(EMPTY);
+    await harness.fixture.whenStable();
+    expect(match('All of them').getAttribute('aria-pressed')).toBe('true');
+    expect(TestBed.inject(Router).url).toContain('tagMatch=all');
+
+    match('Any of them').click();
+    await harness.fixture.whenStable();
+    listRequest('tag=cinema&tag=horror&').flush(EMPTY);
+    expect(TestBed.inject(Router).url).not.toContain('tagMatch');
+  });
+
   it('keeps a selected tag that no entry has, so that it can be deselected', async () => {
     await open('/diary?tag=Gone', 'tag=gone&', ['cinema']);
 
