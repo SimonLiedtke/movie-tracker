@@ -136,8 +136,9 @@ title, so a line about a deleted movie still reads well. Nothing is logged for a
 Diary entries and watchlist items can be tagged with free text, e.g. `cinema`, `date night` or `recommended by Alice`.
 In the frontends, the tags are a comma-separated field of the diary form and of the watchlist's note editor
 ("Edit note and tags"). A tag is shown as a small label next to its entry; clicking it lists everything with this tag
-(`?tag=…` on the diary and the watchlist, where a field filters by tag as well). The watchlist's tag field suggests
-the tags that are on the watchlist (`GET /api/watchlist/tags`).
+(`?tag=…` on the diary and the watchlist). The tag filter of both pages shows every tag of the diary or of the
+watchlist (`GET /api/diary-entries/tags`, `GET /api/watchlist/tags`); several can be selected, and everything with
+any of them is listed (`?tag=…&tag=…`).
 
 - Tags are stored trimmed, in lower case, without duplicates and in alphabetical order: `Sci-Fi ` and `sci-fi` are the
   same tag. An entry has at most 20 different tags of at most 50 characters each, without commas.
@@ -145,8 +146,8 @@ the tags that are on the watchlist (`GET /api/watchlist/tags`).
 - Logging a movie that is on the watchlist moves it to the diary, and its watchlist tags move along: the new entry gets
   them in addition to the tags that were entered when logging. Nothing gets lost, so a tag of the watchlist cannot be
   left off the entry.
-- The API has `tag` as query parameter of `GET /api/diary-entries` and `GET /api/watchlist`; the diary entries and the
-  watchlist items have a `tags` array, see `api/openapi.yaml`. Tag changes are in the activity log. The tags are a
+- The API has `tag` as repeatable query parameter of `GET /api/diary-entries` and `GET /api/watchlist`; the diary
+  entries and the watchlist items have a `tags` array, see `api/openapi.yaml`. Tag changes are in the activity log. The tags are a
   `text[]` column of `diary_entries` and `watchlist_items`.
 - The Letterboxd import does not read Letterboxd's tags.
 

@@ -66,14 +66,6 @@
                 </div>
             </div>
         </div>
-        <div class="column is-half-mobile is-3-tablet">
-            <div class="field">
-                <label class="label" for="tag">Tag</label>
-                <div class="control">
-                    <input id="tag" class="input" type="text" autocomplete="off" value="@query.Tag" @onchange="OnTag" />
-                </div>
-            </div>
-        </div>
         @if (HasFilter)
         {
             <div class="column is-narrow">
@@ -81,6 +73,7 @@
             </div>
         }
     </div>
+    <TagFilter Available="knownTags" Selected="query.Tag ?? []" OnChange="OnTags" />
 </div>
 
 <ErrorNotification Error="error" OnDismiss="() => error = null" />
@@ -187,7 +180,7 @@ else if (loading)
 
     [SupplyParameterFromQuery(Name = "to")] public string? To { get; set; }
 
-    [SupplyParameterFromQuery(Name = "tag")] public string? Tag { get; set; }
+    [SupplyParameterFromQuery(Name = "tag")] public string[]? Tag { get; set; }
 
     [SupplyParameterFromQuery(Name = "ratingFrom")] public string? RatingFrom { get; set; }
 
@@ -196,10 +189,13 @@ else if (loading)
     [SupplyParameterFromQuery(Name = "page")] public string? PageText { get; set; }
 
     private DiaryQuery query = new();
-    private DiaryQuery? loadedQuery;
+    private string? loadedKey;
     private PagedResponse<DiaryEntry>? result;
     private bool loading = true;
     private ApiError? error;
+
+    /// <summary>The tags in the diary, which the tag filter offers. If they cannot be loaded, it offers none.</summary>
+    private IReadOnlyList<string> knownTags = [];
 
     /// <summary>Increased to load the current page again without the query having changed.</summary>
     private int reloads;
@@ -213,27 +209,46 @@ else if (loading)
         query.From is not null || query.To is not null || query.Tag is not null
         || query.RatingFrom is not null || query.RatingTo is not null;
 
+    protected override void OnInitialized() => _ = LoadKnownTagsAsync();
+
+    private async Task LoadKnownTagsAsync()
+    {
+        try
+        {
+            knownTags = await Api.Diary.TagsAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            // Without them, the filter just offers no tags.
+        }
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         query = new DiaryQuery(
             From: Parse.NullIfEmpty(From),
             To: Parse.NullIfEmpty(To),
-            Tag: Parse.NullIfEmpty(Tag?.Trim()),
+            Tag: Tags.Filter(Tag),
             RatingFrom: Parse.Number(RatingFrom),
             RatingTo: Parse.Number(RatingTo),
             Page: Parse.Page(PageText),
             PageSize: PageSize);
 
         // Every load goes through here, so that a newer one always cancels an older one.
-        if (query == loadedQuery && reloads == loadedReloads)
+        var key = Key(query);
+        if (key == loadedKey && reloads == loadedReloads)
         {
             return;
         }
 
-        loadedQuery = query;
+        loadedKey = key;
         loadedReloads = reloads;
         await LoadAsync();
     }
+
+    /// <summary>What the request depends on. A record compares its list of tags by reference, so they are joined.</summary>
+    private static string Key(DiaryQuery query) => $"{query with { Tag = null }}|{string.Join(',', query.Tag ?? [])}";
 
     /// <summary>The current page's entries grouped by month, in the order the API returned them.</summary>
     private List<MonthGroup> Groups()
@@ -302,7 +317,7 @@ else if (loading)
 
     private void OnRatingTo(ChangeEventArgs args) => OnFilter("ratingTo", args.Value?.ToString());
 
-    private void OnTag(ChangeEventArgs args) => OnFilter("tag", args.Value?.ToString()?.Trim());
+    private void OnTags(IReadOnlyList<string> tags) => Navigation.NavigateWith(("tag", tags), ("page", null));
 
     private void GoToPage(int page) => Navigation.NavigateWith(("page", page));
 
@@ -326,7 +341,8 @@ else if (loading)
 
         reloads++;
         loadedReloads = reloads;
-        loadedQuery = query;
+        loadedKey = Key(query);
+        _ = LoadKnownTagsAsync();
         await LoadAsync();
     }
 }

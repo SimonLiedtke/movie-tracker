@@ -21,19 +21,7 @@
                    value="@searchText" @oninput="OnSearch" />
         </div>
     </div>
-    <div class="field">
-        <label class="label" for="tag">Tag</label>
-        <div class="control">
-            <input id="tag" class="input is-small" type="text" autocomplete="off" placeholder="e.g. weekend"
-                   list="tag-suggestions" value="@query.Tag" @onchange="OnTag" />
-            <datalist id="tag-suggestions">
-                @foreach (var tag in TagSuggestions())
-                {
-                    <option value="@tag"></option>
-                }
-            </datalist>
-        </div>
-    </div>
+    <TagFilter Available="AvailableTags()" Selected="query.Tag ?? []" OnChange="OnTags" />
     <div class="field">
         <label class="label" id="genre-label">Genres</label>
         <div class="buttons are-small" role="group" aria-labelledby="genre-label">
@@ -295,7 +283,7 @@ else if (loading)
 
     [SupplyParameterFromQuery(Name = "search")] public string? Search { get; set; }
 
-    [SupplyParameterFromQuery(Name = "tag")] public string? Tag { get; set; }
+    [SupplyParameterFromQuery(Name = "tag")] public string[]? Tag { get; set; }
 
     [SupplyParameterFromQuery(Name = "page")] public string? PageText { get; set; }
 
@@ -304,7 +292,7 @@ else if (loading)
     private IReadOnlyList<Genre> genres = [];
     private WatchlistPage? result;
 
-    /// <summary>The tags on the watchlist, which the tag filter suggests. Without them, the filter just has no suggestions.</summary>
+    /// <summary>The tags on the watchlist. If they cannot be loaded, only those of the items shown are offered.</summary>
     private IReadOnlyList<string> knownTags = [];
 
     private bool loading = true;
@@ -364,7 +352,7 @@ else if (loading)
             RuntimeTo: Parse.Minutes(RuntimeTo),
             // Not trimmed: the field shows the URL's value, and trimming would eat spaces while typing.
             Search: string.IsNullOrWhiteSpace(Search) ? null : Search,
-            Tag: Parse.NullIfEmpty(Tag?.Trim()),
+            Tag: Tags.Filter(Tag),
             Page: Parse.Page(PageText),
             PageSize: PageSize);
 
@@ -379,7 +367,7 @@ else if (loading)
             string.Join(',', query.GenreIds!),
             HasGenres ? query.GenreMatch : "",
             query.ReleasedFrom, query.ReleasedTo, query.AddedFrom, query.AddedTo,
-            query.RuntimeFrom, query.RuntimeTo, query.Search?.Trim(), query.Tag, query.Page);
+            query.RuntimeFrom, query.RuntimeTo, query.Search?.Trim(), string.Join(',', query.Tag ?? []), query.Page);
         if (key == loadedKey)
         {
             return;
@@ -411,14 +399,12 @@ else if (loading)
         }
         catch
         {
-            // Without them, the filter just has no suggestions.
+            // Without them, the filter offers those of the items shown.
         }
     }
 
-    /// <summary>The known tags, and those of the items shown, which may be newer. Alphabetically.</summary>
-    private IEnumerable<string> TagSuggestions() =>
-        knownTags.Concat(result?.Items.SelectMany(item => item.Tags) ?? [])
-            .Distinct().Order(StringComparer.Ordinal);
+    /// <summary>What the tag filter offers: the known tags, and those of the items shown, which may be newer.</summary>
+    private IEnumerable<string> AvailableTags() => knownTags.Concat(result?.Items.SelectMany(item => item.Tags) ?? []);
 
     /// <summary>E.g. "released from May 25, 1979 to November 3, 1989" or "added until ..."; null without dates.</summary>
     private static string? DescribePeriod(string what, string? from, string? to) => (from, to) switch
@@ -455,7 +441,7 @@ else if (loading)
         return string.Join(", ", new[]
         {
             query.Search is { } search ? $"matching \"{search.Trim()}\"" : null,
-            query.Tag is { } tag ? $"tagged \"{tag}\"" : null,
+            query.Tag is { } tags ? $"tagged {string.Join(" or ", tags.Select(tag => $"\"{tag}\""))}" : null,
             genreText,
             DescribeRuntime(query.RuntimeFrom, query.RuntimeTo),
             DescribePeriod("released", query.ReleasedFrom, query.ReleasedTo),
@@ -522,8 +508,7 @@ else if (loading)
     /// <summary>Where a genre tag leads: the watchlist filtered by this genre only, from page 1.</summary>
     private string GenreFilterLink(Genre genre) => Navigation.UrlWith(("genreId", new[] { genre.Id }), ("page", null));
 
-    private void OnTag(ChangeEventArgs args) =>
-        UpdateFilter(false, ("tag", Parse.NullIfEmpty(args.Value?.ToString()?.Trim())));
+    private void OnTags(IReadOnlyList<string> tags) => UpdateFilter(false, ("tag", tags));
 
     private void OnRuntimeFrom(ChangeEventArgs args) => UpdateFilter(false, ("runtimeFrom", args.Value?.ToString()));
 
@@ -653,6 +638,7 @@ else if (loading)
 
         saving = false;
         editing = null;
+        _ = LoadKnownTagsAsync();
         if (result is not null)
         {
             result = result with
@@ -674,6 +660,7 @@ else if (loading)
             return;
         }
 
+        _ = LoadKnownTagsAsync();
         await LoadAsync();
     }
 }

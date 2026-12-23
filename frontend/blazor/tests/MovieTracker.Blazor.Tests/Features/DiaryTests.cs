@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using System.Net;
 using MovieTracker.Blazor.Tests.Support;
 
@@ -12,6 +13,8 @@ public class DiaryListTests : AppTest
         Samples.Entry(3, movie: 3, watchedOn: new DateOnly(2026, 10, 30), rating: 1),
     ];
 
+    public DiaryListTests() => Backend.Get("/api/diary-entries/tags", new[] { "date night", "cinema" });
+
     private async Task<IRenderedComponent<App>> OpenAsync(string url = "/diary", PagedResponse<DiaryEntry>? page = null)
     {
         Backend.Get("/api/diary-entries", page ?? Samples.Page(Entries));
@@ -19,6 +22,56 @@ public class DiaryListTests : AppTest
         var app = Open(url);
         app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("main .box")));
         return app;
+    }
+
+    private static IReadOnlyList<IElement> TagButtons(IRenderedComponent<App> app) =>
+        app.FindAll("[aria-labelledby=tag-filter-label] button");
+
+    private static IElement TagButton(IRenderedComponent<App> app, string tag) =>
+        TagButtons(app).Single(button => button.TextContent.Trim() == tag);
+
+    private static IEnumerable<string> SelectedTags(IRenderedComponent<App> app) =>
+        TagButtons(app).Where(button => button.GetAttribute("aria-pressed") == "true")
+            .Select(button => button.TextContent.Trim());
+
+    [Fact]
+    public async Task The_tag_filter_offers_every_tag_of_the_diary_and_selects_several()
+    {
+        var app = await OpenAsync();
+        app.WaitForAssertion(() => Assert.Equal(["cinema", "date night"], TagButtons(app).Select(b => b.TextContent.Trim())));
+        Assert.Empty(SelectedTags(app));
+
+        TagButton(app, "date night").Click();
+        TagButton(app, "cinema").Click();
+
+        Assert.Equal("/diary?tag=cinema&tag=date%20night", CurrentUrl);
+        Assert.Equal(["cinema", "date night"], SelectedTags(app));
+        app.WaitForAssertion(() => Assert.Equal(
+            "?tag=cinema&tag=date%20night&page=1&pageSize=25", Backend.Last(HttpMethod.Get, "/api/diary-entries").Query));
+
+        TagButton(app, "cinema").Click();
+        TagButton(app, "date night").Click();
+        Assert.Equal("/diary", CurrentUrl);
+    }
+
+    [Fact]
+    public async Task A_selected_tag_that_no_entry_has_can_be_deselected()
+    {
+        var app = await OpenAsync("/diary?tag=Gone");
+
+        app.WaitForAssertion(() => Assert.Equal(["cinema", "date night", "gone"], TagButtons(app).Select(b => b.TextContent.Trim())));
+        Assert.Equal(["gone"], SelectedTags(app));
+    }
+
+    [Fact]
+    public async Task Without_tags_the_tag_filter_says_so()
+    {
+        Backend.Get("/api/diary-entries/tags", Array.Empty<string>());
+
+        var app = await OpenAsync();
+
+        Assert.Empty(TagButtons(app));
+        Assert.Contains("No tags yet.", app.Find("main").TextContent);
     }
 
     [Fact]
@@ -61,7 +114,7 @@ public class DiaryListTests : AppTest
         Assert.Equal("2026-12-31", app.Find("#to").GetAttribute("value"));
         Assert.Equal("2026-12-31", app.Find("#from").GetAttribute("max"));
         Assert.Equal("2026-01-01", app.Find("#to").GetAttribute("min"));
-        Assert.Equal("cinema", app.Find("#tag").GetAttribute("value"));
+        app.WaitForAssertion(() => Assert.Equal(["cinema"], SelectedTags(app)));
         Assert.Equal("3", app.Find("#ratingFrom").GetAttribute("value"));
         Assert.Equal("9", app.Find("#ratingTo").GetAttribute("value"));
     }
@@ -88,11 +141,12 @@ public class DiaryListTests : AppTest
         app.Find("#ratingFrom").Change("5");
         Assert.Equal("/diary?tag=cinema&from=2026-05-01&ratingFrom=5", CurrentUrl);
 
-        app.Find("#tag").Change("  date night ");
-        Assert.Equal("/diary?from=2026-05-01&ratingFrom=5&tag=date%20night", CurrentUrl);
+        app.WaitForAssertion(() => Assert.NotEmpty(TagButtons(app)));
+        TagButton(app, "date night").Click();
+        Assert.Equal("/diary?from=2026-05-01&ratingFrom=5&tag=cinema&tag=date%20night", CurrentUrl);
 
-        app.Find("#from").Change("");
-        Assert.Equal("/diary?ratingFrom=5&tag=date%20night", CurrentUrl);
+        TagButton(app, "cinema").Click();
+        Assert.Equal("/diary?from=2026-05-01&ratingFrom=5&tag=date%20night", CurrentUrl);
     }
 
     [Fact]
@@ -100,10 +154,10 @@ public class DiaryListTests : AppTest
     {
         var app = await OpenAsync("/diary?tag=cinema&from=2026-05-01");
 
-        app.Find(".box button").Click();
+        app.Find(".box button.is-light").Click();
 
         Assert.Equal("/diary", CurrentUrl);
-        Assert.Empty(app.FindAll(".box button"));
+        Assert.Empty(app.FindAll(".box button.is-light"));
     }
 
     [Fact]
@@ -111,7 +165,7 @@ public class DiaryListTests : AppTest
     {
         var app = await OpenAsync();
 
-        Assert.Empty(app.FindAll(".box button"));
+        Assert.Empty(app.FindAll(".box button.is-light"));
     }
 
     [Theory]

@@ -6,7 +6,7 @@
         @foreach (var tag in Tags)
         {
             @* Each tag leads to the list filtered by it, from page 1. *@
-            <a class="tag @(tag == Active ? "is-info" : "is-light")"
+            <a class="tag @(Active?.Contains(tag) == true ? "is-info" : "is-light")"
                href="@Navigation.LinkTo(Route, ("tag", tag), ("page", null))"
                title="Show everything tagged @tag">@tag</a>
         }
@@ -19,6 +19,6 @@
     /// <summary>The route of the list that the tags filter, e.g. "/diary".</summary>
     [Parameter, EditorRequired] public string Route { get; set; } = "";
 
-    /// <summary>The tag the list is filtered by now, if any.</summary>
-    [Parameter] public string? Active { get; set; }
+    /// <summary>The tags the list is filtered by now, if any.</summary>
+    [Parameter] public IReadOnlyList<string>? Active { get; set; }
 }

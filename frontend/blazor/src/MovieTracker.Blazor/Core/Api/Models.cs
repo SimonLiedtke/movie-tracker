@@ -108,14 +108,14 @@ public sealed record DiaryEntryRequest(
     bool Liked,
     IReadOnlyList<string> Tags);
 
-/// <param name="Tag">Only entries with this tag (case does not matter).</param>
+/// <param name="Tag">Only entries with any of these tags (case does not matter).</param>
 /// <param name="RatingFrom">Only entries rated at least this, in half stars (1-10). Unrated entries do not match.</param>
 /// <param name="RatingTo">Only entries rated at most this, in half stars (1-10). Unrated entries do not match.</param>
 public sealed record DiaryQuery(
     string? From = null,
     string? To = null,
     Guid? MovieId = null,
-    string? Tag = null,
+    IReadOnlyList<string>? Tag = null,
     int? RatingFrom = null,
     int? RatingTo = null,
     int? Page = null,
@@ -191,7 +191,7 @@ public enum GenreMatch
 /// <param name="RuntimeFrom">Only movies that are at least this many minutes long; movies without runtime are left out.</param>
 /// <param name="RuntimeTo">Only movies that are at most this many minutes long; movies without runtime are left out.</param>
 /// <param name="Search">Only movies whose title or original title contains this text.</param>
-/// <param name="Tag">Only movies with this tag (case does not matter).</param>
+/// <param name="Tag">Only items with any of these tags (case does not matter).</param>
 public sealed record WatchlistQuery(
     IReadOnlyList<int>? GenreIds = null,
     GenreMatch? GenreMatch = null,
@@ -202,7 +202,7 @@ public sealed record WatchlistQuery(
     int? RuntimeFrom = null,
     int? RuntimeTo = null,
     string? Search = null,
-    string? Tag = null,
+    IReadOnlyList<string>? Tag = null,
     int? Page = null,
     int? PageSize = null);
 

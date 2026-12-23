@@ -109,6 +109,9 @@ public sealed class DiaryApi(ApiClient client)
             ApiJson.Default.PagedResponseDiaryEntry);
     }
 
+    /// <summary>The different tags in the diary, alphabetically: what the tag filter can offer.</summary>
+    public Task<string[]> TagsAsync() => client.GetAsync("/api/diary-entries/tags", ApiJson.Default.StringArray);
+
     public Task<DiaryEntry> GetAsync(Guid id) => client.GetAsync($"/api/diary-entries/{id}", ApiJson.Default.DiaryEntry);
 
     public Task<DiaryEntry> CreateAsync(DiaryEntryRequest request) =>
@@ -140,7 +143,7 @@ public sealed class WatchlistApi(ApiClient client)
                 ("runtimeFrom", query.RuntimeFrom),
                 ("runtimeTo", query.RuntimeTo),
                 ("search", query.Search?.Trim()),
-                ("tag", query.Tag?.Trim())),
+                ("tag", query.Tag)),
             ApiJson.Default.WatchlistPage);
     }
 
