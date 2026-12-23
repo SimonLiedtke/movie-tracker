@@ -74,11 +74,8 @@ else
 
         <div class="field">
             <label class="label" for="tags">Tags</label>
-            <div class="control">
-                <input id="tags" class="input @Danger(Field.Tags)" type="text" autocomplete="off"
-                       placeholder="e.g. cinema, date night" @bind="form.Tags" @bind:event="oninput"
-                       @bind:after="() => Touch(Field.Tags)" @onblur="() => Touch(Field.Tags)" />
-            </div>
+            <TagInput @bind-Value="form.Tags" InputId="tags" Known="knownTags" Invalid="IsInvalid(Field.Tags)"
+                      OnTouched="() => Touch(Field.Tags)" />
             @if (IsInvalid(Field.Tags))
             {
                 <p class="help is-danger">@Tags.Error(form.Tags)</p>
@@ -146,6 +143,9 @@ else
     private readonly HashSet<Field> touched = [];
     private MovieRef? movie;
     private bool movieTouched;
+
+    // The tags of the diary and the watchlist, to suggest while typing.
+    private IReadOnlyList<string> knownTags = [];
     private bool loading;
     private bool saving;
     private ApiError? error;
@@ -154,7 +154,31 @@ else
     private string? lastMovieId;
     private bool parametersSeen;
 
-    protected override void OnInitialized() => form.WatchedOn = today;
+    protected override void OnInitialized()
+    {
+        form.WatchedOn = today;
+        _ = LoadTagsAsync();
+    }
+
+    private async Task LoadTagsAsync()
+    {
+        var tags = await Task.WhenAll(OrNoneAsync(Api.Diary.TagsAsync()), OrNoneAsync(Api.Watchlist.TagsAsync()));
+        knownTags = tags.SelectMany(list => list).Distinct().Order(StringComparer.Ordinal).ToList();
+        StateHasChanged();
+    }
+
+    // Without them there is just nothing to suggest, so a failure is not reported.
+    private static async Task<string[]> OrNoneAsync(Task<string[]> request)
+    {
+        try
+        {
+            return await request;
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {

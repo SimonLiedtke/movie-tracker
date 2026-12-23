@@ -1,3 +1,4 @@
+import { FormControl } from '@angular/forms';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
@@ -12,7 +13,7 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
-import { GenresApi, MoviesApi, WatchlistApi } from '../../core/api/api';
+import { GenresApi, MoviesApi, DiaryApi, WatchlistApi } from '../../core/api/api';
 import { ApiError, toApiError } from '../../core/api/api-error';
 import {
   Genre,
@@ -38,6 +39,7 @@ import {
   parseTags,
   tagsError,
 } from '../../shared/tags';
+import { TagInput } from '../../shared/tag-input';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -128,13 +130,23 @@ function parseQuery(params: ParamMap): WatchlistQuery {
 
 @Component({
   selector: 'app-watchlist',
-  imports: [RouterLink, Poster, Pagination, ErrorNotification, MoviePicker, Tags, TagFilter],
+  imports: [
+    RouterLink,
+    Poster,
+    Pagination,
+    ErrorNotification,
+    MoviePicker,
+    Tags,
+    TagFilter,
+    TagInput,
+  ],
   templateUrl: './watchlist.html',
 })
 export class Watchlist {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly watchlistApi = inject(WatchlistApi);
+  private readonly diaryApi = inject(DiaryApi);
   private readonly moviesApi = inject(MoviesApi);
 
   protected readonly matchOptions = MATCH_OPTIONS;
@@ -158,6 +170,12 @@ export class Watchlist {
   protected readonly availableTags = computed(() => [
     ...new Set([...this.knownTags(), ...(this.result()?.items ?? []).flatMap((i) => i.tags)]),
   ]);
+  private readonly diaryTags = signal<string[]>([]);
+  /** What the editor suggests: the tags of the watchlist and, once it is opened, of the diary. */
+  protected readonly suggestedTags = computed(() =>
+    [...new Set([...this.availableTags(), ...this.diaryTags()])].sort(),
+  );
+  protected readonly tagsControl = new FormControl('', { nonNullable: true });
   protected readonly query = toSignal(this.route.queryParamMap.pipe(map(parseQuery)), {
     requireSync: true,
   });
@@ -218,7 +236,6 @@ export class Watchlist {
   protected readonly saving = signal(false);
   /** Why the tags that are being edited are refused; null if they are fine. */
   protected readonly tagsProblem = signal<string | null>(null);
-  protected readonly formatTags = formatTags;
   protected readonly maxTags = MAX_TAGS;
   protected readonly maxTagLength = MAX_TAG_LENGTH;
 
@@ -368,11 +385,18 @@ export class Watchlist {
 
   protected edit(item: WatchlistItem): void {
     this.tagsProblem.set(null);
+    this.tagsControl.setValue(formatTags(item.tags));
     this.editing.set(item.movie.id);
+    // Without them there is just less to suggest, so a failure is not reported.
+    this.diaryApi.tags().subscribe({
+      next: (tags) => this.diaryTags.set(tags),
+      error: () => undefined,
+    });
   }
 
   /** Saves the note and the tags: the server replaces both, so the one that is not edited is sent along. */
-  protected saveDetails(item: WatchlistItem, note: string, tagsText: string): void {
+  protected saveDetails(item: WatchlistItem, note: string): void {
+    const tagsText = this.tagsControl.value;
     const problem = tagsError(tagsText);
     this.tagsProblem.set(problem);
     if (problem) {

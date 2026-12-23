@@ -73,17 +73,12 @@
 
     <div class="field">
       <label class="label" for="tags">Tags</label>
-      <div class="control">
-        <input
-          id="tags"
-          class="input"
-          type="text"
-          autocomplete="off"
-          placeholder="e.g. cinema, date night"
-          formControlName="tags"
-          [class.is-danger]="isInvalid('tags')"
-        />
-      </div>
+      <app-tag-input
+        inputId="tags"
+        [control]="form.controls.tags"
+        [known]="knownTags()"
+        [invalid]="isInvalid('tags')"
+      />
       @if (isInvalid('tags')) {
         <p class="help is-danger">{{ form.controls.tags.errors?.['tags'] }}</p>
       } @else {

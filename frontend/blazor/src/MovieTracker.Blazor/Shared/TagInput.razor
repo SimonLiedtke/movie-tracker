@@ -1,0 +1,122 @@
+@* The text field for tags separated by commas. While typing, it suggests existing tags, so that the same tag is not
+   added again with a slightly different name. js/tag-input.js keeps the browser from acting on the keys used here. *@
+
+<div class="dropdown is-block @(Suggestions.Count > 0 ? "is-active" : null)">
+    <div class="dropdown-trigger">
+        <input id="@InputId" class="input @(Small ? "is-small" : null) @(Invalid ? "is-danger" : null)" type="text" role="combobox" autocomplete="off"
+               aria-autocomplete="list" placeholder="e.g. cinema, date night" data-tag-input @attributes="Attributes"
+               aria-expanded="@(Suggestions.Count > 0 ? "true" : "false")" aria-controls="@InputId-suggestions"
+               aria-activedescendant="@(highlighted < 0 ? null : $"{InputId}-option-{highlighted}")"
+               value="@Value" @oninput="OnInputAsync" @onfocus="Open" @onblur="OnBlurAsync" @onkeydown="OnKeyAsync" />
+    </div>
+    <div id="@InputId-suggestions" class="dropdown-menu">
+        <div class="dropdown-content" role="listbox" aria-label="Existing tags" style="max-height: 15rem; overflow-y: auto">
+            @for (var i = 0; i < Suggestions.Count; i++)
+            {
+                var index = i;
+                var tag = Suggestions[i];
+                <a id="@InputId-option-@index" class="dropdown-item @(index == highlighted ? "is-active" : null)" @key="tag"
+                   role="option" aria-selected="@(index == highlighted ? "true" : "false")"
+                   @onmousedown:preventDefault @onclick="() => PickAsync(tag)">
+                    @tag
+                </a>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Value { get; set; } = "";
+
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    /// <summary>The user has changed or left the field.</summary>
+    [Parameter] public EventCallback OnTouched { get; set; }
+
+    /// <summary>Every tag there is, to suggest from.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Known { get; set; } = [];
+
+    [Parameter, EditorRequired] public string InputId { get; set; } = "";
+
+    [Parameter] public bool Invalid { get; set; }
+
+    [Parameter] public bool Small { get; set; }
+
+    /// <summary>Escape was pressed while there were no suggestions to close.</summary>
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>More attributes of the field, such as its placeholder or label.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private bool focused;
+    private int highlighted = -1;
+
+    private IReadOnlyList<string> Suggestions => focused ? Core.Tags.Suggest(Value, Known) : [];
+
+    private void Open()
+    {
+        focused = true;
+        highlighted = -1;
+    }
+
+    private void Close()
+    {
+        focused = false;
+        highlighted = -1;
+    }
+
+    private async Task ChangeAsync(string value)
+    {
+        Value = value;
+        await ValueChanged.InvokeAsync(value);
+        await OnTouched.InvokeAsync();
+    }
+
+    private Task OnInputAsync(ChangeEventArgs args)
+    {
+        Open();
+        return ChangeAsync(args.Value?.ToString() ?? "");
+    }
+
+    private Task OnBlurAsync()
+    {
+        Close();
+        return OnTouched.InvokeAsync();
+    }
+
+    private Task PickAsync(string tag)
+    {
+        highlighted = -1;
+        return ChangeAsync(Core.Tags.Complete(Value, tag));
+    }
+
+    private async Task OnKeyAsync(KeyboardEventArgs args)
+    {
+        var suggestions = Suggestions;
+        if (suggestions.Count == 0)
+        {
+            if (args.Key == "Escape")
+            {
+                await OnCancel.InvokeAsync();
+            }
+
+            return;
+        }
+
+        switch (args.Key)
+        {
+            case "ArrowDown":
+                highlighted = (highlighted + 1) % suggestions.Count;
+                break;
+            case "ArrowUp":
+                highlighted = highlighted <= 0 ? suggestions.Count - 1 : highlighted - 1;
+                break;
+            case "Enter" when highlighted >= 0:
+                await PickAsync(suggestions[highlighted]);
+                break;
+            case "Escape":
+                Close();
+                break;
+        }
+    }
+}

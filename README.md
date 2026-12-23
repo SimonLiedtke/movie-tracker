@@ -139,6 +139,8 @@ In the frontends, the tags are a comma-separated field of the diary form and of 
 (`?tag=…` on the diary and the watchlist). The tag filter of both pages shows every tag of the diary or of the
 watchlist (`GET /api/diary-entries/tags`, `GET /api/watchlist/tags`); several can be selected. A switch lists everything
 with any of them (the default, `?tag=…&tag=…`) or only what has all of them (`&tagMatch=all`).
+While typing in one of these tags fields, the existing tags of the diary and the watchlist are suggested, so that
+the same tag is not added again under a slightly different name.
 
 - Tags are stored trimmed, in lower case, without duplicates and in alphabetical order: `Sci-Fi ` and `sci-fi` are the
   same tag. An entry has at most 20 different tags of at most 50 characters each, without commas.

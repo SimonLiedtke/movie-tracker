@@ -43,8 +43,8 @@ describe('DiaryEntryForm', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  const open = (url = '/diary/new') =>
-    mountRoute(
+  async function open(url = '/diary/new') {
+    const opened = await mountRoute(
       url,
       [
         { path: '/diary/new', component: DiaryEntryForm, props: diaryEntryFormProps },
@@ -52,6 +52,11 @@ describe('DiaryEntryForm', () => {
       ],
       { api: createApi(createHttp()) },
     );
+    backend.expectOne('/api/diary-entries/tags').flush(['cinema', 'date night']);
+    backend.expectOne('/api/watchlist/tags').flush(['cinema', 'must see']);
+    await flushPromises();
+    return opened;
+  }
 
   /** Opens the form for a movie: the URL names it, and the page asks for it. */
   async function openForMovie(movie: Movie = ALIEN) {
@@ -81,6 +86,35 @@ describe('DiaryEntryForm', () => {
   const submit = (page: VueWrapper) => page.get('form').trigger('submit');
   const checkboxes = (page: VueWrapper) =>
     page.findAll<HTMLInputElement>('input[type=checkbox]').map((box) => box.element.checked);
+
+  it('suggests the tags of the diary and the watchlist for the one being typed', async () => {
+    const { page } = await open();
+    const options = () => page.findAll('[role=option]').map((option) => option.text());
+    expect(options()).toEqual([]);
+
+    await input(page, 'tags').trigger('focus');
+    expect(options()).toEqual(['cinema', 'date night', 'must see']);
+
+    await input(page, 'tags').setValue('cinema, NIG');
+    expect(options()).toEqual(['date night']);
+
+    await page.get('[role=option]').trigger('click');
+    expect(input(page, 'tags').element.value).toBe('cinema, date night, ');
+    expect(options()).toEqual(['must see']);
+  });
+
+  it('can pick a suggestion with the keyboard', async () => {
+    const { page } = await open();
+    await input(page, 'tags').setValue('e');
+
+    await input(page, 'tags').trigger('keydown', { key: 'ArrowDown' });
+    await input(page, 'tags').trigger('keydown', { key: 'ArrowDown' });
+    await input(page, 'tags').trigger('keydown', { key: 'Enter' });
+    expect(input(page, 'tags').element.value).toBe('date night, ');
+
+    await input(page, 'tags').trigger('keydown', { key: 'Escape' });
+    expect(page.findAll('[role=option]')).toEqual([]);
+  });
 
   it('starts with today and no movie', async () => {
     const { page } = await open();

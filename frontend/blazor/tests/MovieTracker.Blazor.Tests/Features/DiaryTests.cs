@@ -278,6 +278,30 @@ public class DiaryEntryFormTests : AppTest
         Backend.Json(HttpMethod.Post, "/api/diary-entries", Samples.Entry(1, movie: 2), HttpStatusCode.Created);
         Backend.Get($"/api/movies/{Samples.Id(2)}", Samples.Movie(2));
         Backend.Get($"/api/movies/{Samples.Id(2)}/diary-entries", Array.Empty<DiaryEntry>());
+        Backend.Get("/api/diary-entries/tags", new[] { "cinema", "date night" });
+        Backend.Get("/api/watchlist/tags", new[] { "cinema", "must see" });
+    }
+
+    [Fact]
+    public async Task The_tags_of_the_diary_and_the_watchlist_are_suggested_for_the_one_being_typed()
+    {
+        var app = await OpenAsync("/diary/new");
+        string[] Options() => app.FindAll("[role=option]").Select(option => option.TextContent.Trim()).ToArray();
+        Assert.Empty(Options());
+
+        app.Find("#tags").Focus();
+        app.WaitForAssertion(() => Assert.Equal(["cinema", "date night", "must see"], Options()));
+
+        app.Find("#tags").Input("cinema, NIG");
+        Assert.Equal(["date night"], Options());
+
+        app.Find("[role=option]").Click();
+        Assert.Equal("cinema, date night, ", app.Find("#tags").GetAttribute("value"));
+        Assert.Equal(["must see"], Options());
+
+        app.Find("#tags").KeyDown("ArrowDown");
+        app.Find("#tags").KeyDown("Enter");
+        Assert.Equal("cinema, date night, must see, ", app.Find("#tags").GetAttribute("value"));
     }
 
     private async Task<IRenderedComponent<App>> OpenAsync(string url)
@@ -299,7 +323,7 @@ public class DiaryEntryFormTests : AppTest
         Assert.Equal(today, app.Find("#watchedOn").GetAttribute("value"));
         Assert.Equal(today, app.Find("#watchedOn").GetAttribute("max"));
         Assert.Contains("Log a viewing", app.Find("h1").TextContent);
-        Assert.Contains("Tags the movie has on your watchlist are added automatically.", app.Find("#tags").ParentElement!.ParentElement!.TextContent);
+        Assert.Contains("Tags the movie has on your watchlist are added automatically.", app.Find("#tags").Closest(".field")!.TextContent);
     }
 
     [Fact]

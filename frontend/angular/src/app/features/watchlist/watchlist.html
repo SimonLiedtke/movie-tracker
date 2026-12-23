@@ -247,10 +247,7 @@
         }
 
         @if (editing() === item.movie.id) {
-          <form
-            class="mt-2"
-            (submit)="$event.preventDefault(); saveDetails(item, note.value, tags.value)"
-          >
+          <form class="mt-2" (submit)="$event.preventDefault(); saveDetails(item, note.value)">
             <div class="field">
               <input
                 #note
@@ -263,15 +260,15 @@
               />
             </div>
             <div class="field">
-              <input
-                #tags
-                class="input is-small"
-                aria-label="Tags"
-                autocomplete="off"
+              <app-tag-input
+                [inputId]="'tags-' + item.movie.id"
+                label="Tags"
                 placeholder="Tags, separated by commas"
-                [class.is-danger]="tagsProblem()"
-                [value]="formatTags(item.tags)"
-                (keydown.escape)="editing.set(null)"
+                [small]="true"
+                [control]="tagsControl"
+                [known]="suggestedTags()"
+                [invalid]="!!tagsProblem()"
+                (cancelled)="editing.set(null)"
               />
               @if (tagsProblem(); as problem) {
                 <p class="help is-danger">{{ problem }}</p>
