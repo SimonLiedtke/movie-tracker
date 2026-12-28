@@ -32,6 +32,7 @@ describe('App', () => {
       'My movies',
       'Diary',
       'Watchlist',
+      'Statistics',
       'Activity',
       'Import',
     ]);
@@ -39,6 +40,7 @@ describe('App', () => {
       '/movies',
       '/diary',
       '/watchlist',
+      '/statistics',
       '/activity',
       '/import',
     ]);
