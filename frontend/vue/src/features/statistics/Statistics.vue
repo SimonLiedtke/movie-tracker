@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useApi } from '../../core/api/api';
 import { toApiError, type ApiError } from '../../core/api/api-error';
-import type { Statistics } from '../../core/api/models';
+import type { RuntimeViewings, Statistics } from '../../core/api/models';
 import { formatDate, formatMonth } from '../../shared/dates';
 import ErrorNotification from '../../shared/ErrorNotification.vue';
 import { formatRating } from '../../shared/rating-format';
@@ -21,10 +21,22 @@ const most = (rows: { viewings: number }[] | undefined): number =>
 const mostPerMonth = computed(() => most(statistics.value?.viewingsPerMonth));
 const mostPerRating = computed(() => most(statistics.value?.ratings));
 const mostPerGenre = computed(() => most(statistics.value?.genres));
+const mostPerDecade = computed(() => most(statistics.value?.decades));
+const mostPerRuntime = computed(() => most(statistics.value?.runtimes));
 const mostPerTag = computed(() => most(statistics.value?.tags));
 
 /** Whole hours, which is how long a diary is talked about. */
 const hours = computed(() => Math.round((statistics.value?.totals.runtimeMinutes ?? 0) / 60));
+
+/** A runtime band as it is read, from the bounds the API describes it with. */
+const runtimeLabel = (band: RuntimeViewings): string => {
+  if (band.toMinutes === null) {
+    return `${band.fromMinutes} min and up`;
+  }
+  return band.fromMinutes === 0
+    ? `Under ${band.toMinutes} min`
+    : `${band.fromMinutes}–${band.toMinutes} min`;
+};
 
 /** The rating in stars, as it is shown, from the half stars the API counts in. */
 const stars = (halfStars: number | null): string =>
@@ -151,6 +163,59 @@ onMounted(async () => {
           {{ statistics.viewingsWithoutGenre }} viewings of movies without a genre.
         </p>
         <p v-else-if="statistics.genres.length === 0" class="has-text-grey">Nothing to show yet.</p>
+      </div>
+
+      <h2 class="title is-5">Decades</h2>
+      <div class="box" data-test="decades">
+        <div v-for="decade in statistics.decades" :key="decade.decade" class="mb-3">
+          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+            <span>{{ decade.decade }}s</span>
+            <span>{{ decade.viewings }}</span>
+          </div>
+          <progress
+            class="progress is-small is-primary"
+            :value="decade.viewings"
+            :max="mostPerDecade"
+          >
+            {{ decade.viewings }}
+          </progress>
+        </div>
+        <p
+          v-if="statistics.viewingsWithoutReleaseDate"
+          class="has-text-grey"
+          data-test="without-release-date"
+        >
+          {{ statistics.viewingsWithoutReleaseDate }} viewings of movies that do not say when they
+          came out.
+        </p>
+        <p v-else-if="statistics.decades.length === 0" class="has-text-grey">
+          Nothing to show yet.
+        </p>
+      </div>
+
+      <h2 class="title is-5">Runtimes</h2>
+      <div class="box" data-test="runtimes">
+        <div v-for="band in statistics.runtimes" :key="band.fromMinutes" class="mb-3">
+          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+            <span>{{ runtimeLabel(band) }}</span>
+            <span>{{ band.viewings }}</span>
+          </div>
+          <progress
+            class="progress is-small is-danger"
+            :value="band.viewings"
+            :max="mostPerRuntime"
+          >
+            {{ band.viewings }}
+          </progress>
+        </div>
+        <p
+          v-if="statistics.totals.viewingsWithKnownRuntime < statistics.totals.viewings"
+          class="has-text-grey"
+          data-test="without-runtime"
+        >
+          Over {{ statistics.totals.viewingsWithKnownRuntime }} of
+          {{ statistics.totals.viewings }} viewings; the others do not say how long they are.
+        </p>
       </div>
 
       <h2 class="title is-5">Tags</h2>

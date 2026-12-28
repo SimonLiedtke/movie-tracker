@@ -158,6 +158,38 @@ describe('Statistics', () => {
     expect(find(page, 'tags').text()).toContain('4 · 4.5');
   });
 
+  it('names the decades and the runtime bands, scaled to the busiest one', async () => {
+    const page = await openWith(statistics());
+
+    expect(find(page, 'decades').text()).toContain('1970s');
+    expect(bars(page, 'decades')).toEqual([
+      { value: '1', max: '4' },
+      { value: '0', max: '4' },
+      { value: '4', max: '4' },
+    ]);
+    // The band labels are read off the bounds the API describes them with.
+    const runtimes = find(page, 'runtimes').text().replace(/\s+/g, ' ');
+    expect(runtimes).toContain('Under 90 min');
+    expect(runtimes).toContain('90–120 min');
+    expect(runtimes).toContain('150 min and up');
+  });
+
+  it('says what the decades and the runtime bands leave out', async () => {
+    const page = await openWith(
+      statistics({
+        viewingsWithoutReleaseDate: 2,
+        totals: { ...statistics().totals, viewingsWithKnownRuntime: 8 },
+      }),
+    );
+
+    expect(find(page, 'without-release-date').text()).toContain(
+      '2 viewings of movies that do not say when they came out',
+    );
+    expect(find(page, 'without-runtime').text().replace(/\s+/g, ' ')).toContain(
+      'Over 8 of 12 viewings',
+    );
+  });
+
   it('counts movies without a genre instead of dropping them', async () => {
     const page = await openWith(statistics({ viewingsWithoutGenre: 3 }));
 
