@@ -13,7 +13,11 @@ public static class ShareToken
     /// <summary>Crockford's base32 alphabet: the ten digits and the letters without I, L, O and U.</summary>
     private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-    /// <summary>160 bits: far beyond guessing, and a whole number of 5-byte groups.</summary>
+    /// <summary>
+    /// 160 bits: a whole number of 5-byte groups, and far beyond both guessing a token and drawing one twice.
+    /// Those two are the same chance, and the share link already rests on the first being out of reach, which is
+    /// why <see cref="Create"/> is called without comparing its result to the token it replaces.
+    /// </summary>
     private const int RandomBytes = 20;
 
     /// <summary>The number of characters of every token: one per 5 of the <see cref="RandomBytes"/> * 8 bits.</summary>

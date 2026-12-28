@@ -58,6 +58,7 @@ public sealed class DiaryShare
     /// <summary>
     /// Puts a new secret in the link, which makes every link handed out so far stop working. For a link that
     /// reached someone it should not have; turning the share off and on again deliberately does not do this.
+    /// The new token is deliberately not compared to the old one, see <see cref="ShareToken"/>.
     /// </summary>
     public void Regenerate(DateTimeOffset now)
     {
