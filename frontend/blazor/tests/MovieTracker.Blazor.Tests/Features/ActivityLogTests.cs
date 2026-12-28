@@ -47,6 +47,9 @@ public class ActivityLogTests : AppTest
     [InlineData(ActivityType.DiaryEntryAdded, "Logged a viewing")]
     [InlineData(ActivityType.DiaryEntryUpdated, "Changed a viewing")]
     [InlineData(ActivityType.DiaryEntryDeleted, "Deleted a viewing")]
+    [InlineData(ActivityType.DiaryShareEnabled, "Shared the diary by link")]
+    [InlineData(ActivityType.DiaryShareDisabled, "Stopped sharing the diary")]
+    [InlineData(ActivityType.DiaryShareLinkReplaced, "Replaced the diary share link")]
     [InlineData(ActivityType.WatchlistItemAdded, "Added to the watchlist")]
     [InlineData(ActivityType.WatchlistNoteChanged, "Changed a watchlist note")]
     [InlineData(ActivityType.WatchlistTagsChanged, "Changed watchlist tags")]
@@ -63,6 +66,24 @@ public class ActivityLogTests : AppTest
         var app = await OpenAsync();
 
         app.WaitForAssertion(() => Assert.Equal(label, app.FindAll("tbody td")[1].Text()));
+    }
+
+    [Fact]
+    public async Task No_kind_of_action_is_shown_by_its_enum_name()
+    {
+        var types = Enum.GetValues<ActivityType>();
+        Backend.Get("/api/activity-log", Samples.Page(
+            types.Select((type, index) => Entry(index + 1, type)).ToList(), pageSize: 50));
+
+        var app = await OpenAsync();
+
+        // A type that nobody gave a label falls back to its name, which is not English.
+        app.WaitForAssertion(() => Assert.Equal(types.Length, app.FindAll("tbody tr").Count));
+        Assert.All(app.FindAll("tbody tr"), row =>
+        {
+            var label = row.QuerySelectorAll("td")[1].Text();
+            Assert.False(Enum.TryParse<ActivityType>(label, out _), $"'{label}' is a type's name, not a label");
+        });
     }
 
     [Fact]
