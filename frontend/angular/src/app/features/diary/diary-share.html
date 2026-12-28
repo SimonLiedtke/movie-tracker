@@ -1,0 +1,76 @@
+<div class="level is-mobile">
+  <div class="level-left">
+    <h1 class="title level-item">Share your diary</h1>
+  </div>
+  <div class="level-right">
+    <a class="button is-light level-item" routerLink="/diary">Back to the diary</a>
+  </div>
+</div>
+
+<app-error-notification [error]="error()" (dismiss)="error.set(null)" />
+
+@if (loading()) {
+  <progress class="progress is-small is-primary" max="100"></progress>
+} @else {
+  <div class="box">
+    @if (share(); as share) {
+      <div class="field">
+        <label class="label" for="share-url">Your share link</label>
+        <div class="field has-addons">
+          <div class="control is-expanded">
+            <input
+              id="share-url"
+              class="input"
+              type="text"
+              readonly
+              [value]="shareUrl()"
+              (focus)="$any($event.target).select()"
+            />
+          </div>
+          <div class="control">
+            <button class="button is-primary" (click)="copy()" [disabled]="!share.isEnabled">
+              {{ copied() ? 'Copied' : 'Copy' }}
+            </button>
+          </div>
+        </div>
+        <p class="help">
+          @if (share.isEnabled) {
+            Anybody with this link can read your whole diary without signing in. They see nothing
+            else of your account, and cannot change anything.
+          } @else {
+            Sharing is off: this link does not work at the moment. Turning it on again hands out the
+            same link.
+          }
+        </p>
+      </div>
+
+      <div class="buttons">
+        @if (share.isEnabled) {
+          <button class="button is-warning" [disabled]="saving()" (click)="setEnabled(false)">
+            Turn sharing off
+          </button>
+        } @else {
+          <button class="button is-primary" [disabled]="saving()" (click)="setEnabled(true)">
+            Turn sharing on
+          </button>
+        }
+        <button class="button is-danger is-outlined" [disabled]="saving()" (click)="regenerate()">
+          New link
+        </button>
+      </div>
+      <p class="help has-text-grey">
+        <strong>New link</strong> replaces the link, so everybody who has the current one loses
+        access. Shared since {{ formatDateTime(share.createdAt) }}.
+      </p>
+    } @else {
+      <p class="mb-4">
+        Your diary is private. Sharing it creates a link that lets anybody who has it read your
+        whole diary without signing in &mdash; your watchlist, your movies and your activity log
+        stay private, and nothing can be changed through the link.
+      </p>
+      <button class="button is-primary" [disabled]="saving()" (click)="setEnabled(true)">
+        Create a share link
+      </button>
+    }
+  </div>
+}
