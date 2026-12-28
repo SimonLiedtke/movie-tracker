@@ -316,6 +316,20 @@ export interface TagStatistics {
   averageRating: number | null;
 }
 
+export interface DecadeViewings {
+  /** Its first year, so 1970 is the 1970s. */
+  decade: number;
+  viewings: number;
+}
+
+export interface RuntimeViewings {
+  /** The shortest runtime of the band, included. */
+  fromMinutes: number;
+  /** The runtime the next band starts at, excluded. Null in the last, open-ended band. */
+  toMinutes: number | null;
+  viewings: number;
+}
+
 /** What the user's diary adds up to. */
 export interface Statistics {
   totals: ViewingTotals;
@@ -327,6 +341,12 @@ export interface Statistics {
   genres: GenreStatistics[];
   /** Viewings of movies that have no genre, which `genres` cannot account for. */
   viewingsWithoutGenre: number;
+  /** Oldest first, from the oldest watched decade to the newest, with the empty ones in between. */
+  decades: DecadeViewings[];
+  /** Viewings of movies that do not say when they came out, which `decades` cannot account for. */
+  viewingsWithoutReleaseDate: number;
+  /** How long the watched movies are, in fixed bands, shortest first. Only those with a known runtime. */
+  runtimes: RuntimeViewings[];
   /** The most used tags of the viewings, most used first. */
   tags: TagStatistics[];
 }

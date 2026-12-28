@@ -43,6 +43,18 @@ const statistics = (changes: Partial<StatisticsData> = {}): StatisticsData => ({
     { name: 'Comedy', viewings: 3, averageRating: null },
   ],
   viewingsWithoutGenre: 0,
+  decades: [
+    { decade: 1970, viewings: 1 },
+    { decade: 1980, viewings: 0 },
+    { decade: 1990, viewings: 4 },
+  ],
+  viewingsWithoutReleaseDate: 0,
+  runtimes: [
+    { fromMinutes: 0, toMinutes: 90, viewings: 2 },
+    { fromMinutes: 90, toMinutes: 120, viewings: 5 },
+    { fromMinutes: 120, toMinutes: 150, viewings: 0 },
+    { fromMinutes: 150, toMinutes: null, viewings: 1 },
+  ],
   tags: [{ tag: 'cinema', viewings: 4, averageRating: 9 }],
   ...changes,
 });
@@ -141,6 +153,38 @@ describe('Statistics', () => {
     expect(find('genres')!.textContent).toContain('3 · –');
     expect(find('tags')!.textContent).toContain('cinema');
     expect(find('tags')!.textContent).toContain('4 · 4.5');
+  });
+
+  it('names the decades and the runtime bands, scaled to the busiest one', async () => {
+    await open();
+
+    expect(find('decades')!.textContent).toContain('1970s');
+    expect(bars('decades')).toEqual([
+      { value: '1', max: '4' },
+      { value: '0', max: '4' },
+      { value: '4', max: '4' },
+    ]);
+    // The band labels are read off the bounds the API describes them with.
+    const runtimes = find('runtimes')!.textContent!.replace(/\s+/g, ' ');
+    expect(runtimes).toContain('Under 90 min');
+    expect(runtimes).toContain('90–120 min');
+    expect(runtimes).toContain('150 min and up');
+  });
+
+  it('says what the decades and the runtime bands leave out', async () => {
+    await open(
+      statistics({
+        viewingsWithoutReleaseDate: 2,
+        totals: { ...statistics().totals, viewingsWithKnownRuntime: 8 },
+      }),
+    );
+
+    expect(find('without-release-date')!.textContent).toContain(
+      '2 viewings of movies that do not say when they came out',
+    );
+    expect(find('without-runtime')!.textContent!.replace(/\s+/g, ' ')).toContain(
+      'Over 8 of 12 viewings',
+    );
   });
 
   it('counts movies without a genre instead of dropping them', async () => {

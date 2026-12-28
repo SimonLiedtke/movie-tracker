@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { StatisticsApi } from '../../core/api/api';
 import { ApiError, toApiError } from '../../core/api/api-error';
-import { Statistics as StatisticsData } from '../../core/api/models';
+import { RuntimeViewings, Statistics as StatisticsData } from '../../core/api/models';
 import { formatDate, formatMonth } from '../../shared/dates';
 import { ErrorNotification } from '../../shared/error-notification';
 import { formatRating } from '../../shared/rating';
@@ -25,6 +25,8 @@ export class Statistics {
   protected readonly mostPerMonth = computed(() => this.most(this.statistics()?.viewingsPerMonth));
   protected readonly mostPerRating = computed(() => this.most(this.statistics()?.ratings));
   protected readonly mostPerGenre = computed(() => this.most(this.statistics()?.genres));
+  protected readonly mostPerDecade = computed(() => this.most(this.statistics()?.decades));
+  protected readonly mostPerRuntime = computed(() => this.most(this.statistics()?.runtimes));
   protected readonly mostPerTag = computed(() => this.most(this.statistics()?.tags));
 
   /** Whole hours, which is how long a diary is talked about. */
@@ -43,6 +45,16 @@ export class Statistics {
         this.loading.set(false);
       },
     });
+  }
+
+  /** A runtime band as it is read, from the bounds the API describes it with. */
+  protected runtimeLabel(band: RuntimeViewings): string {
+    if (band.toMinutes === null) {
+      return `${band.fromMinutes} min and up`;
+    }
+    return band.fromMinutes === 0
+      ? `Under ${band.toMinutes} min`
+      : `${band.fromMinutes}–${band.toMinutes} min`;
   }
 
   /** The rating in stars, as it is shown, from the half stars the API counts in. */

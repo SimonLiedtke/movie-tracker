@@ -44,6 +44,18 @@ const statistics = (changes: Partial<StatisticsData> = {}): StatisticsData => ({
     { name: 'Comedy', viewings: 3, averageRating: null },
   ],
   viewingsWithoutGenre: 0,
+  decades: [
+    { decade: 1970, viewings: 1 },
+    { decade: 1980, viewings: 0 },
+    { decade: 1990, viewings: 4 },
+  ],
+  viewingsWithoutReleaseDate: 0,
+  runtimes: [
+    { fromMinutes: 0, toMinutes: 90, viewings: 2 },
+    { fromMinutes: 90, toMinutes: 120, viewings: 5 },
+    { fromMinutes: 120, toMinutes: 150, viewings: 0 },
+    { fromMinutes: 150, toMinutes: null, viewings: 1 },
+  ],
   tags: [{ tag: 'cinema', viewings: 4, averageRating: 9 }],
   ...changes,
 });

@@ -128,6 +128,59 @@
       }
     </div>
 
+    <h2 class="title is-5">Decades</h2>
+    <div class="box" data-test="decades">
+      @for (decade of statistics.decades; track decade.decade) {
+        <div class="mb-3">
+          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+            <span>{{ decade.decade }}s</span>
+            <span>{{ decade.viewings }}</span>
+          </div>
+          <progress
+            class="progress is-small is-primary"
+            [value]="decade.viewings"
+            [max]="mostPerDecade()"
+          >
+            {{ decade.viewings }}
+          </progress>
+        </div>
+      }
+      @if (statistics.viewingsWithoutReleaseDate) {
+        <p class="has-text-grey" data-test="without-release-date">
+          {{ statistics.viewingsWithoutReleaseDate }} viewings of movies that do not say when they
+          came out.
+        </p>
+      }
+      @if (statistics.decades.length === 0 && !statistics.viewingsWithoutReleaseDate) {
+        <p class="has-text-grey">Nothing to show yet.</p>
+      }
+    </div>
+
+    <h2 class="title is-5">Runtimes</h2>
+    <div class="box" data-test="runtimes">
+      @for (band of statistics.runtimes; track band.fromMinutes) {
+        <div class="mb-3">
+          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+            <span>{{ runtimeLabel(band) }}</span>
+            <span>{{ band.viewings }}</span>
+          </div>
+          <progress
+            class="progress is-small is-danger"
+            [value]="band.viewings"
+            [max]="mostPerRuntime()"
+          >
+            {{ band.viewings }}
+          </progress>
+        </div>
+      }
+      @if (statistics.totals.viewingsWithKnownRuntime < statistics.totals.viewings) {
+        <p class="has-text-grey" data-test="without-runtime">
+          Over {{ statistics.totals.viewingsWithKnownRuntime }} of
+          {{ statistics.totals.viewings }} viewings; the others do not say how long they are.
+        </p>
+      }
+    </div>
+
     <h2 class="title is-5">Tags</h2>
     <div class="box" data-test="tags">
       @for (tag of statistics.tags; track tag.tag) {
