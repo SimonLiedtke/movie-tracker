@@ -1,0 +1,193 @@
+@page "/statistics"
+@using System.Globalization
+@* The component is named after the page, so the model of the same name is reached under an alias. *@
+@using StatisticsData = MovieTracker.Blazor.Core.Api.Statistics
+@inject Api Api
+
+<PageTitle>Statistics · Movie Tracker</PageTitle>
+
+<h1 class="title">Statistics</h1>
+<p class="subtitle is-6 has-text-grey">What your diary adds up to.</p>
+
+<ErrorNotification Error="error" OnDismiss="() => error = null" />
+
+@if (loading)
+{
+    <progress class="progress is-small is-link" max="100">Loading…</progress>
+}
+
+@if (statistics is { } data)
+{
+    @if (data.Totals.Viewings == 0)
+    {
+        <div class="notification">Log a viewing and this page fills up.</div>
+    }
+    else
+    {
+        <nav class="level">
+            <div class="level-item has-text-centered">
+                <div>
+                    <p class="heading">Viewings</p>
+                    <p class="title" data-test="viewings">@data.Totals.Viewings</p>
+                </div>
+            </div>
+            <div class="level-item has-text-centered">
+                <div>
+                    <p class="heading">Movies</p>
+                    <p class="title">@data.Totals.Movies</p>
+                </div>
+            </div>
+            <div class="level-item has-text-centered">
+                <div>
+                    <p class="heading">Hours</p>
+                    <p class="title" data-test="hours">@Hours(data.Totals)</p>
+                </div>
+            </div>
+            <div class="level-item has-text-centered">
+                <div>
+                    <p class="heading">Average</p>
+                    <p class="title" data-test="average">@Stars(data.Totals.AverageRating)</p>
+                </div>
+            </div>
+            <div class="level-item has-text-centered">
+                <div>
+                    <p class="heading">Streak</p>
+                    <p class="title" data-test="streak">@data.Totals.CurrentStreakDays</p>
+                </div>
+            </div>
+        </nav>
+
+        <p class="has-text-grey mb-5" data-test="footnotes">
+            @data.Totals.Rewatches rewatches · @data.Totals.Liked liked ·
+            @data.Totals.Reviews reviews · longest streak @data.Totals.LongestStreakDays days
+            @if (data.Totals.RatedViewings < data.Totals.Viewings)
+            {
+                @: · average over @data.Totals.RatedViewings rated
+            }
+            @if (data.Totals.ViewingsWithKnownRuntime < data.Totals.Viewings)
+            {
+                @: · hours over @data.Totals.ViewingsWithKnownRuntime of @data.Totals.Viewings viewings
+            }
+            @if (data.Totals.FirstViewingOn is { } first)
+            {
+                @: · since @Dates.FormatDate(first)
+            }
+        </p>
+
+        <h2 class="title is-5">Viewings per month</h2>
+        <div class="box" data-test="months">
+            @foreach (var month in data.ViewingsPerMonth)
+            {
+                <div class="mb-3">
+                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                        <span>@Dates.FormatMonth(month.Month)</span>
+                        <span>@month.Viewings</span>
+                    </div>
+                    <progress class="progress is-small is-link" value="@month.Viewings" max="@Most(data.ViewingsPerMonth.Select(row => row.Viewings))">
+                        @month.Viewings
+                    </progress>
+                </div>
+            }
+        </div>
+
+        <h2 class="title is-5">Ratings</h2>
+        <div class="box" data-test="ratings">
+            @foreach (var rating in data.Ratings)
+            {
+                <div class="mb-3">
+                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                        <span>@RatingFormat.Format(rating.Rating)</span>
+                        <span>@rating.Viewings</span>
+                    </div>
+                    <progress class="progress is-small is-warning" value="@rating.Viewings" max="@Most(data.Ratings.Select(row => row.Viewings))">
+                        @rating.Viewings
+                    </progress>
+                </div>
+            }
+            @if (data.Totals.RatedViewings == 0)
+            {
+                <p class="has-text-grey">You have not rated a viewing yet.</p>
+            }
+        </div>
+
+        <h2 class="title is-5">Genres</h2>
+        <div class="box" data-test="genres">
+            @foreach (var genre in data.Genres)
+            {
+                <div class="mb-3">
+                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                        <span>@genre.Name</span>
+                        <span>@genre.Viewings · @Stars(genre.AverageRating)</span>
+                    </div>
+                    <progress class="progress is-small is-info" value="@genre.Viewings" max="@Most(data.Genres.Select(row => row.Viewings))">
+                        @genre.Viewings
+                    </progress>
+                </div>
+            }
+            @if (data.ViewingsWithoutGenre > 0)
+            {
+                <p class="has-text-grey" data-test="without-genre">
+                    @data.ViewingsWithoutGenre viewings of movies without a genre.
+                </p>
+            }
+            else if (data.Genres.Count == 0)
+            {
+                <p class="has-text-grey">Nothing to show yet.</p>
+            }
+        </div>
+
+        <h2 class="title is-5">Tags</h2>
+        <div class="box" data-test="tags">
+            @foreach (var tag in data.Tags)
+            {
+                <div class="mb-3">
+                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                        <span>@tag.Tag</span>
+                        <span>@tag.Viewings · @Stars(tag.AverageRating)</span>
+                    </div>
+                    <progress class="progress is-small is-success" value="@tag.Viewings" max="@Most(data.Tags.Select(row => row.Viewings))">
+                        @tag.Viewings
+                    </progress>
+                </div>
+            }
+            @if (data.Tags.Count == 0)
+            {
+                <p class="has-text-grey">You have not tagged a viewing yet.</p>
+            }
+        </div>
+    }
+}
+
+@code {
+    private StatisticsData? statistics;
+    private bool loading = true;
+    private ApiError? error;
+
+    /// <summary>Bars are drawn against the busiest row, so the tallest one always fills its track.</summary>
+    private static int Most(IEnumerable<int> viewings) =>
+        // At least one, so that a diary without a viewing does not divide by zero.
+        Math.Max(1, viewings.DefaultIfEmpty(0).Max());
+
+    /// <summary>Whole hours, which is how long a diary is talked about.</summary>
+    private static int Hours(ViewingTotals totals) => (int)Math.Round(totals.RuntimeMinutes / 60m);
+
+    /// <summary>The rating in stars, as it is shown, from the half stars the API counts in.</summary>
+    private static string Stars(decimal? halfStars) =>
+        halfStars is { } rating ? (rating / 2).ToString("0.0", CultureInfo.InvariantCulture) : "–";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            statistics = await Api.Statistics.GetAsync();
+        }
+        catch (Exception failure)
+        {
+            error = ApiError.From(failure);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}

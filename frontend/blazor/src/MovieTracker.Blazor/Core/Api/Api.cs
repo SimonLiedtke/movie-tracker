@@ -11,6 +11,7 @@ public sealed class Api(ApiClient client)
     public WatchlistApi Watchlist { get; } = new(client);
     public LetterboxdImportApi LetterboxdImport { get; } = new(client);
     public ActivityLogApi ActivityLog { get; } = new(client);
+    public StatisticsApi Statistics { get; } = new(client);
 }
 
 public sealed class GenresApi(ApiClient client)
@@ -215,4 +216,10 @@ public sealed class ActivityLogApi(ApiClient client)
             "/api/activity-log" + QueryString.Build(("page", query.Page), ("pageSize", query.PageSize)),
             ApiJson.Default.PagedResponseActivityLogEntry);
     }
+}
+
+public sealed class StatisticsApi(ApiClient client)
+{
+    /// <summary>What the user's diary adds up to.</summary>
+    public Task<Statistics> GetAsync() => client.GetAsync("/api/statistics", ApiJson.Default.Statistics);
 }

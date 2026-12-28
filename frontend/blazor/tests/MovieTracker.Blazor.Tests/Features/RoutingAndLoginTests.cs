@@ -90,6 +90,7 @@ public class RoutingAndLoginTests : AppTest
     [InlineData("/diary/new")]
     [InlineData("/diary/share")]
     [InlineData("/watchlist")]
+    [InlineData("/statistics")]
     [InlineData("/activity")]
     [InlineData("/import")]
     public async Task Every_page_but_the_sign_in_page_needs_a_session(string url)
