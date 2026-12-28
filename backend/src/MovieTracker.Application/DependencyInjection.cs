@@ -3,6 +3,7 @@ using MovieTracker.Application.Activity;
 using MovieTracker.Application.Diary;
 using MovieTracker.Application.Genres;
 using MovieTracker.Application.Movies;
+using MovieTracker.Application.Statistics;
 using MovieTracker.Application.Users;
 using MovieTracker.Application.Watchlist;
 
@@ -18,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<DiaryShareService>();
         services.AddScoped<GenreService>();
         services.AddScoped<MovieService>();
+        services.AddScoped<StatisticsService>();
         services.AddScoped<UserAccountService>();
         services.AddScoped<WatchlistService>();
         return services;

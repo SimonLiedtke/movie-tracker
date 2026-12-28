@@ -49,6 +49,7 @@ public sealed class AuthTests(ApiFactory factory) : ApiTestBase(factory)
     [InlineData("GET", "/api/watchlist")]
     [InlineData("PUT", "/api/watchlist/01a19ec6-1b6d-7ad1-bf1a-bd69fd2b73be")]
     [InlineData("DELETE", "/api/watchlist/01a19ec6-1b6d-7ad1-bf1a-bd69fd2b73be")]
+    [InlineData("GET", "/api/statistics")]
     public async Task Every_endpoint_requires_a_signed_in_user(string method, string url)
     {
         var request = new HttpRequestMessage(new HttpMethod(method), url);

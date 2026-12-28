@@ -36,7 +36,7 @@ npm run build    # type-check with vue-tsc, then production build in dist/
 | `src/core/api`           | The axios client, typed API clients, error messages, and models mirroring the backend contracts |
 | `src/core/auth`          | The signed-in user, route guards, and the axios interceptors (CSRF header, expired session) |
 | `src/shared`             | Reusable components (rating, pagination, poster, movie picker) and helpers       |
-| `src/features`           | Pages: sign-in, movies, diary, shared diary, watchlist, Letterboxd import        |
+| `src/features`           | Pages: sign-in, movies, diary, shared diary, watchlist, statistics, Letterboxd import |
 | `src/router.ts`          | The routes, the guards that protect them, and the page titles                    |
 | `src/route-props.ts`     | How the pages get their inputs (route and query parameters) from the URL         |
 | `src/create-app.ts`      | Wires everything together; `src/main.ts` starts it in the browser                |

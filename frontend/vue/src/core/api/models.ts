@@ -263,3 +263,90 @@ export interface ImportJob {
   result: ImportResult | null;
   error: string | null;
 }
+
+/** The whole diary in numbers, over its whole time, not only the months of the chart. */
+export interface ViewingTotals {
+  /** Logged viewings, rewatches included. */
+  viewings: number;
+  /** Distinct movies among them: a movie watched three times counts once. */
+  movies: number;
+  rewatches: number;
+  liked: number;
+  /** Viewings that were written about. */
+  reviews: number;
+  /** The runtime of the watched movies, added up, over `viewingsWithKnownRuntime` only. */
+  runtimeMinutes: number;
+  /** How many viewings `runtimeMinutes` is made of: a movie without a runtime cannot contribute. */
+  viewingsWithKnownRuntime: number;
+  /** In half stars, over `ratedViewings` only. Null while nothing is rated. */
+  averageRating: number | null;
+  ratedViewings: number;
+  /** The most days in a row with at least one viewing, ever. */
+  longestStreakDays: number;
+  /** The days in a row reaching up to today; yesterday still counts. */
+  currentStreakDays: number;
+  firstViewingOn: string | null;
+  lastViewingOn: string | null;
+}
+
+export interface MonthlyViewings {
+  /** The first day of the month, since a month has no date of its own. */
+  month: string;
+  viewings: number;
+}
+
+export interface RatingCount {
+  /** In half stars: 1 is half a star, 10 is five stars. */
+  rating: number;
+  viewings: number;
+}
+
+/** @param averageRating In half stars, over the rated viewings of this genre. Null while none is rated. */
+export interface GenreStatistics {
+  name: string;
+  viewings: number;
+  averageRating: number | null;
+}
+
+/** @param averageRating In half stars, over the rated viewings with this tag. Null while none is rated. */
+export interface TagStatistics {
+  /** In the normalized form it is stored in. */
+  tag: string;
+  viewings: number;
+  averageRating: number | null;
+}
+
+export interface DecadeViewings {
+  /** Its first year, so 1970 is the 1970s. */
+  decade: number;
+  viewings: number;
+}
+
+export interface RuntimeViewings {
+  /** The shortest runtime of the band, included. */
+  fromMinutes: number;
+  /** The runtime the next band starts at, excluded. Null in the last, open-ended band. */
+  toMinutes: number | null;
+  viewings: number;
+}
+
+/** What the user's diary adds up to. */
+export interface Statistics {
+  totals: ViewingTotals;
+  /** The last twelve months, oldest first, including the ones without a viewing. */
+  viewingsPerMonth: MonthlyViewings[];
+  /** How often each rating was given, from half a star to five, lowest first. */
+  ratings: RatingCount[];
+  /** Most watched first. A viewing counts for each genre of its movie. */
+  genres: GenreStatistics[];
+  /** Viewings of movies that have no genre, which `genres` cannot account for. */
+  viewingsWithoutGenre: number;
+  /** Oldest first, from the oldest watched decade to the newest, with the empty ones in between. */
+  decades: DecadeViewings[];
+  /** Viewings of movies that do not say when they came out, which `decades` cannot account for. */
+  viewingsWithoutReleaseDate: number;
+  /** How long the watched movies are, in fixed bands, shortest first. Only those with a known runtime. */
+  runtimes: RuntimeViewings[];
+  /** The most used tags of the viewings, most used first. */
+  tags: TagStatistics[];
+}

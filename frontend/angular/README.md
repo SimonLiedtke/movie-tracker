@@ -27,4 +27,4 @@ npm run build    # production build in dist/
 |---------------------|-----------------------------------------------------------|
 | `src/app/core/api`  | Typed API clients and models mirroring the backend contracts |
 | `src/app/shared`    | Reusable components (rating, pagination, poster, movie picker) |
-| `src/app/features`  | Pages: movies, diary, watchlist                           |
+| `src/app/features`  | Pages: movies, diary, watchlist, statistics               |

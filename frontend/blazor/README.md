@@ -42,7 +42,7 @@ dotnet publish src/MovieTracker.Blazor -c Release -o publish   # static files in
 | `src/MovieTracker.Blazor/Core/Auth`         | The signed-in user, and the HTTP handler (CSRF header, expired session)              |
 | `src/MovieTracker.Blazor/Core`              | Helpers: dates, ratings, tags, query parameters                                      |
 | `src/MovieTracker.Blazor/Shared`            | Reusable components (rating, pagination, poster, movie picker, tag list)             |
-| `src/MovieTracker.Blazor/Features`          | Pages: sign-in, movies, diary, shared diary, watchlist, activity log, Letterboxd import |
+| `src/MovieTracker.Blazor/Features`          | Pages: sign-in, movies, diary, shared diary, watchlist, statistics, activity log, Letterboxd import |
 | `src/MovieTracker.Blazor/Layout`            | The navigation bar and footer, and the guard that sends visitors without a session to the sign-in page |
 | `src/MovieTracker.Blazor/wwwroot`           | `index.html`, the stylesheet (`bulma.min.css`, vendored) and the icons               |
 | `src/MovieTracker.Blazor.DevServer`         | The development server (see above)                                                   |

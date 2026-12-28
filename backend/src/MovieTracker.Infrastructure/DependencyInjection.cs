@@ -7,6 +7,7 @@ using MovieTracker.Application.Diary;
 using MovieTracker.Application.Genres;
 using MovieTracker.Application.Letterboxd;
 using MovieTracker.Application.Movies;
+using MovieTracker.Application.Statistics;
 using MovieTracker.Application.Tmdb;
 using MovieTracker.Application.Users;
 using MovieTracker.Application.Watchlist;
@@ -39,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IDiaryShareRepository, DiaryShareRepository>();
         services.AddScoped<IGenreRepository, GenreRepository>();
         services.AddScoped<IMovieRepository, MovieRepository>();
+        services.AddScoped<IStatisticsRepository, StatisticsRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IWatchlistRepository, WatchlistRepository>();
 

@@ -91,6 +91,12 @@ export function createAppRouter(auth: Auth, history: RouterHistory): Router {
       props: watchlistProps,
     },
     {
+      path: '/statistics',
+      name: 'statistics',
+      meta: { title: 'Statistics · Movie Tracker' },
+      component: () => import('./features/statistics/Statistics.vue'),
+    },
+    {
       path: '/activity',
       name: 'activity',
       meta: { title: 'Activity log · Movie Tracker' },

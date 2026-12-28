@@ -61,6 +61,12 @@ function logout(): void {
           >
           <RouterLink
             class="navbar-item"
+            to="/statistics"
+            :class="{ 'is-selected': isCurrent('/statistics') }"
+            >Statistics</RouterLink
+          >
+          <RouterLink
+            class="navbar-item"
             to="/activity"
             :class="{ 'is-selected': isCurrent('/activity') }"
             >Activity</RouterLink

@@ -1,6 +1,7 @@
 using MovieTracker.Application;
 using MovieTracker.Application.Diary;
 using MovieTracker.Application.Movies;
+using MovieTracker.Application.Statistics;
 using MovieTracker.Application.Watchlist;
 using MovieTracker.Domain.Activity;
 using MovieTracker.Domain.Movies;
@@ -112,4 +113,34 @@ internal static class Mappings
 
     public static MovieSearchResult ToResponse(this MovieSearchHit hit) => new(
         hit.MovieId, hit.TmdbId, hit.Title, hit.OriginalTitle, hit.ReleaseDate, hit.PosterUrl);
+
+    public static StatisticsResponse ToResponse(this StatisticsView statistics) => new(
+        statistics.Totals.ToResponse(),
+        statistics.ViewingsPerMonth.Select(month => new MonthlyViewingsResponse(month.Month, month.Viewings)).ToList(),
+        statistics.Ratings.Select(rating => new RatingCountResponse(rating.Rating.HalfStars, rating.Viewings)).ToList(),
+        statistics.Genres
+            .Select(genre => new GenreStatisticsResponse(genre.Name, genre.Viewings, genre.AverageHalfStars))
+            .ToList(),
+        statistics.ViewingsWithoutGenre,
+        statistics.Decades.Select(decade => new DecadeViewingsResponse(decade.Decade, decade.Viewings)).ToList(),
+        statistics.ViewingsWithoutReleaseDate,
+        statistics.Runtimes
+            .Select(runtime => new RuntimeViewingsResponse(runtime.FromMinutes, runtime.ToMinutes, runtime.Viewings))
+            .ToList(),
+        statistics.Tags.Select(tag => new TagStatisticsResponse(tag.Tag, tag.Viewings, tag.AverageHalfStars)).ToList());
+
+    private static ViewingTotalsResponse ToResponse(this ViewingTotals totals) => new(
+        totals.Viewings,
+        totals.Movies,
+        totals.Rewatches,
+        totals.Liked,
+        totals.Reviews,
+        totals.RuntimeMinutes,
+        totals.ViewingsWithKnownRuntime,
+        totals.AverageHalfStars,
+        totals.RatedViewings,
+        totals.LongestStreakDays,
+        totals.CurrentStreakDays,
+        totals.FirstViewingOn,
+        totals.LastViewingOn);
 }

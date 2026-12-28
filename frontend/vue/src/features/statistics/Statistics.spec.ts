@@ -1,0 +1,215 @@
+import { flushPromises, type VueWrapper } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+import { createApi } from '../../core/api/api';
+import { createHttp } from '../../core/api/http';
+import type { Statistics as StatisticsData } from '../../core/api/models';
+import { useFakeBackend } from '../../test/fake-backend';
+import { mountRoute } from '../../test/services';
+import Statistics from './Statistics.vue';
+
+const months = (...viewings: number[]): StatisticsData['viewingsPerMonth'] =>
+  viewings.map((count, index) => ({
+    month: `2026-${String(index + 1).padStart(2, '0')}-01`,
+    viewings: count,
+  }));
+
+/** Every rating from half a star to five, so the chart always has its ten bars. */
+const ratings = (given: Record<number, number> = {}): StatisticsData['ratings'] =>
+  Array.from({ length: 10 }, (_, index) => ({
+    rating: index + 1,
+    viewings: given[index + 1] ?? 0,
+  }));
+
+const statistics = (changes: Partial<StatisticsData> = {}): StatisticsData => ({
+  totals: {
+    viewings: 12,
+    movies: 10,
+    rewatches: 2,
+    liked: 5,
+    reviews: 3,
+    runtimeMinutes: 1380,
+    viewingsWithKnownRuntime: 12,
+    averageRating: 7,
+    ratedViewings: 12,
+    longestStreakDays: 4,
+    currentStreakDays: 2,
+    firstViewingOn: '2026-01-04',
+    lastViewingOn: '2026-11-12',
+    ...changes.totals,
+  },
+  viewingsPerMonth: months(1, 0, 3, 2, 0, 0, 1, 1, 0, 2, 2, 0),
+  ratings: ratings({ 7: 6, 8: 4, 10: 2 }),
+  genres: [
+    { name: 'Horror', viewings: 7, averageRating: 8 },
+    { name: 'Comedy', viewings: 3, averageRating: null },
+  ],
+  viewingsWithoutGenre: 0,
+  decades: [
+    { decade: 1970, viewings: 1 },
+    { decade: 1980, viewings: 0 },
+    { decade: 1990, viewings: 4 },
+  ],
+  viewingsWithoutReleaseDate: 0,
+  runtimes: [
+    { fromMinutes: 0, toMinutes: 90, viewings: 2 },
+    { fromMinutes: 90, toMinutes: 120, viewings: 5 },
+    { fromMinutes: 120, toMinutes: 150, viewings: 0 },
+    { fromMinutes: 150, toMinutes: null, viewings: 1 },
+  ],
+  tags: [{ tag: 'cinema', viewings: 4, averageRating: 9 }],
+  ...changes,
+});
+
+const EMPTY: StatisticsData = statistics({
+  totals: {
+    viewings: 0,
+    movies: 0,
+    rewatches: 0,
+    liked: 0,
+    reviews: 0,
+    runtimeMinutes: 0,
+    viewingsWithKnownRuntime: 0,
+    averageRating: null,
+    ratedViewings: 0,
+    longestStreakDays: 0,
+    currentStreakDays: 0,
+    firstViewingOn: null,
+    lastViewingOn: null,
+  },
+});
+
+describe('Statistics', () => {
+  const backend = useFakeBackend();
+
+  const open = () =>
+    mountRoute(
+      '/statistics',
+      { path: '/statistics', component: Statistics },
+      { api: createApi(createHttp()) },
+    );
+
+  async function openWith(response: StatisticsData): Promise<VueWrapper> {
+    const { page } = await open();
+    backend.expectOne('/api/statistics').flush(response);
+    await flushPromises();
+    return page;
+  }
+
+  const text = (page: VueWrapper) => page.text().replace(/\s+/g, ' ');
+  const find = (page: VueWrapper, test: string) => page.get(`[data-test="${test}"]`);
+  const bars = (page: VueWrapper, test: string) =>
+    find(page, test)
+      .findAll('progress')
+      .map((bar) => ({ value: bar.attributes('value'), max: bar.attributes('max') }));
+
+  it('shows a progress bar until the statistics are loaded', async () => {
+    const { page } = await open();
+    expect(page.find('progress').exists()).toBe(true);
+
+    backend.expectOne('/api/statistics').flush(statistics());
+    await flushPromises();
+
+    expect(find(page, 'viewings').text()).toBe('12');
+  });
+
+  it('shows the totals, with the hours in whole hours and the rating in stars', async () => {
+    const page = await openWith(statistics());
+
+    expect(find(page, 'viewings').text()).toBe('12');
+    expect(find(page, 'hours').text()).toBe('23');
+    // The API counts in half stars, the page shows stars.
+    expect(find(page, 'average').text()).toBe('3.5');
+    expect(find(page, 'streak').text()).toBe('2');
+    expect(text(page)).toContain('2 rewatches');
+    expect(text(page)).toContain('longest streak 4 days');
+  });
+
+  it('says what a number is based on when it cannot cover every viewing', async () => {
+    const page = await openWith(
+      statistics({
+        totals: { ...statistics().totals, ratedViewings: 8, viewingsWithKnownRuntime: 9 },
+      }),
+    );
+
+    expect(text(page)).toContain('average over 8 rated');
+    expect(text(page)).toContain('hours over 9 of 12 viewings');
+  });
+
+  it('draws every month and every rating, scaled to the busiest one', async () => {
+    const page = await openWith(statistics());
+
+    const monthBars = bars(page, 'months');
+    expect(monthBars).toHaveLength(12);
+    // Scaled against the busiest month, so the tallest bar fills its track.
+    expect(monthBars[2]).toEqual({ value: '3', max: '3' });
+    expect(monthBars[1]).toEqual({ value: '0', max: '3' });
+    expect(bars(page, 'ratings')).toHaveLength(10);
+    expect(text(page)).toContain('March 2026');
+  });
+
+  it('shows genres and tags with their own average rating', async () => {
+    const page = await openWith(statistics());
+
+    expect(find(page, 'genres').text()).toContain('Horror');
+    expect(find(page, 'genres').text()).toContain('7 · 4.0');
+    // A genre nothing was rated in shows no average rather than a zero.
+    expect(find(page, 'genres').text()).toContain('3 · –');
+    expect(find(page, 'tags').text()).toContain('cinema');
+    expect(find(page, 'tags').text()).toContain('4 · 4.5');
+  });
+
+  it('names the decades and the runtime bands, scaled to the busiest one', async () => {
+    const page = await openWith(statistics());
+
+    expect(find(page, 'decades').text()).toContain('1970s');
+    expect(bars(page, 'decades')).toEqual([
+      { value: '1', max: '4' },
+      { value: '0', max: '4' },
+      { value: '4', max: '4' },
+    ]);
+    // The band labels are read off the bounds the API describes them with.
+    const runtimes = find(page, 'runtimes').text().replace(/\s+/g, ' ');
+    expect(runtimes).toContain('Under 90 min');
+    expect(runtimes).toContain('90–120 min');
+    expect(runtimes).toContain('150 min and up');
+  });
+
+  it('says what the decades and the runtime bands leave out', async () => {
+    const page = await openWith(
+      statistics({
+        viewingsWithoutReleaseDate: 2,
+        totals: { ...statistics().totals, viewingsWithKnownRuntime: 8 },
+      }),
+    );
+
+    expect(find(page, 'without-release-date').text()).toContain(
+      '2 viewings of movies that do not say when they came out',
+    );
+    expect(find(page, 'without-runtime').text().replace(/\s+/g, ' ')).toContain(
+      'Over 8 of 12 viewings',
+    );
+  });
+
+  it('counts movies without a genre instead of dropping them', async () => {
+    const page = await openWith(statistics({ viewingsWithoutGenre: 3 }));
+
+    expect(find(page, 'without-genre').text()).toContain('3 viewings of movies without a genre');
+  });
+
+  it('invites the user to log something when the diary is empty', async () => {
+    const page = await openWith(EMPTY);
+
+    expect(text(page)).toContain('Log a viewing and this page fills up');
+    expect(page.find('[data-test="months"]').exists()).toBe(false);
+  });
+
+  it('reports a failure instead of showing an empty page', async () => {
+    const { page } = await open();
+
+    backend.expectOne('/api/statistics').flush({ title: 'Server error' }, { status: 500 });
+    await flushPromises();
+
+    expect(page.find('.notification.is-danger').exists()).toBe(true);
+    expect(page.find('[data-test="viewings"]').exists()).toBe(false);
+  });
+});

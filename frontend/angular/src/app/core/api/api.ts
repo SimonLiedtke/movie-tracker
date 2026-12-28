@@ -18,6 +18,7 @@ import {
   PageQuery,
   PagedResponse,
   SharedDiary,
+  Statistics,
   WatchlistItem,
   WatchlistPage,
   WatchlistQuery,
@@ -237,5 +238,15 @@ export class ActivityLogApi {
     return this.http.get<PagedResponse<ActivityLogEntry>>(`${BASE}/activity-log`, {
       params: toHttpParams(query),
     });
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class StatisticsApi {
+  private readonly http = inject(HttpClient);
+
+  /** What the user's diary adds up to. */
+  get(): Observable<Statistics> {
+    return this.http.get<Statistics>(`${BASE}/statistics`);
   }
 }

@@ -18,6 +18,7 @@ import type {
   PageQuery,
   PagedResponse,
   SharedDiary,
+  Statistics,
   WatchlistItem,
   WatchlistPage,
   WatchlistQuery,
@@ -240,6 +241,15 @@ function createLetterboxdImportApi(http: Http) {
   };
 }
 
+function createStatisticsApi(http: Http) {
+  return {
+    /** What the user's diary adds up to. */
+    get(): Promise<Statistics> {
+      return body(http.get<Statistics>(`${BASE}/statistics`));
+    },
+  };
+}
+
 function createActivityLogApi(http: Http) {
   return {
     /** What the user did that modified the database, most recent first. */
@@ -264,6 +274,7 @@ export function createApi(http: Http) {
     watchlist: createWatchlistApi(http),
     letterboxdImport: createLetterboxdImportApi(http),
     activityLog: createActivityLogApi(http),
+    statistics: createStatisticsApi(http),
   };
 }
 
