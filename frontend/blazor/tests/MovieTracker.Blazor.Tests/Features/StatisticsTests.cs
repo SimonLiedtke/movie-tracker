@@ -35,13 +35,22 @@ public class StatisticsTests : AppTest
             FirstViewingOn: new DateOnly(2026, 1, 4),
             LastViewingOn: new DateOnly(2026, 11, 12));
 
-    private static StatisticsData Statistics(ViewingTotals? totals = null, int withoutGenre = 0) =>
+    private static StatisticsData Statistics(
+        ViewingTotals? totals = null, int withoutGenre = 0, int withoutReleaseDate = 0) =>
         new(
             totals ?? Totals(),
             Months(1, 0, 3, 2, 0, 0, 1, 1, 0, 2, 2, 0),
             Ratings((7, 6), (8, 4), (10, 2)),
             [new GenreStatistics("Horror", 7, 8), new GenreStatistics("Comedy", 3, null)],
             withoutGenre,
+            [new DecadeViewings(1970, 1), new DecadeViewings(1980, 0), new DecadeViewings(1990, 4)],
+            withoutReleaseDate,
+            [
+                new RuntimeViewings(0, 90, 2),
+                new RuntimeViewings(90, 120, 5),
+                new RuntimeViewings(120, 150, 0),
+                new RuntimeViewings(150, null, 1),
+            ],
             [new TagStatistics("cinema", 4, 9)]);
 
     private async Task<IRenderedComponent<App>> OpenAsync(StatisticsData statistics)
@@ -115,6 +124,32 @@ public class StatisticsTests : AppTest
     }
 
     [Fact]
+    public async Task Names_the_decades_and_the_runtime_bands_scaled_to_the_busiest_one()
+    {
+        var app = await OpenAsync(Statistics());
+
+        Assert.Contains("1970s", Find(app, "decades").Text());
+        Assert.Equal([("1", "4"), ("0", "4"), ("4", "4")], Bars(app, "decades"));
+        // The band labels are read off the bounds the API describes them with.
+        var runtimes = Find(app, "runtimes").Text();
+        Assert.Contains("Under 90 min", runtimes);
+        Assert.Contains("90\u2013120 min", runtimes);
+        Assert.Contains("150 min and up", runtimes);
+    }
+
+    [Fact]
+    public async Task Says_what_the_decades_and_the_runtime_bands_leave_out()
+    {
+        var app = await OpenAsync(
+            Statistics(Totals(viewingsWithKnownRuntime: 8), withoutReleaseDate: 2));
+
+        Assert.Contains(
+            "2 viewings of movies that do not say when they came out",
+            Find(app, "without-release-date").Text());
+        Assert.Contains("Over 8 of 12 viewings", Find(app, "without-runtime").Text());
+    }
+
+    [Fact]
     public async Task Counts_movies_without_a_genre_instead_of_dropping_them()
     {
         var app = await OpenAsync(Statistics(withoutGenre: 3));
@@ -131,6 +166,9 @@ public class StatisticsTests : AppTest
             Ratings(),
             [],
             0,
+            [],
+            0,
+            [],
             []));
 
         Assert.Contains("Log a viewing and this page fills up", app.Markup);

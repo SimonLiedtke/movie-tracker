@@ -301,6 +301,13 @@ public sealed record MonthlyViewings(DateOnly Month, int Viewings);
 /// <param name="Rating">In half stars: 1 is half a star, 10 is five stars.</param>
 public sealed record RatingCount(int Rating, int Viewings);
 
+/// <param name="Decade">Its first year, so 1970 is the 1970s.</param>
+public sealed record DecadeViewings(int Decade, int Viewings);
+
+/// <param name="FromMinutes">The shortest runtime of the band, included.</param>
+/// <param name="ToMinutes">The runtime the next band starts at, excluded. Null in the last, open-ended band.</param>
+public sealed record RuntimeViewings(int FromMinutes, int? ToMinutes, int Viewings);
+
 /// <param name="AverageRating">In half stars, over the rated viewings of this genre. Null while none is rated.</param>
 public sealed record GenreStatistics(string Name, int Viewings, decimal? AverageRating);
 
@@ -314,6 +321,12 @@ public sealed record TagStatistics(string Tag, int Viewings, decimal? AverageRat
 /// <param name="Genres">Most watched first. A viewing counts for each genre of its movie.</param>
 /// <param name="ViewingsWithoutGenre">Viewings of movies that have no genre, which <paramref name="Genres"/>
 /// cannot account for.</param>
+/// <param name="Decades">Oldest first, from the oldest watched decade to the newest, with the empty ones in
+/// between.</param>
+/// <param name="ViewingsWithoutReleaseDate">Viewings of movies that do not say when they came out, which
+/// <paramref name="Decades"/> cannot account for.</param>
+/// <param name="Runtimes">How long the watched movies are, in fixed bands, shortest first. Only the viewings of
+/// movies that say how long they are.</param>
 /// <param name="Tags">The most used tags of the viewings, most used first.</param>
 public sealed record Statistics(
     ViewingTotals Totals,
@@ -321,4 +334,7 @@ public sealed record Statistics(
     IReadOnlyList<RatingCount> Ratings,
     IReadOnlyList<GenreStatistics> Genres,
     int ViewingsWithoutGenre,
+    IReadOnlyList<DecadeViewings> Decades,
+    int ViewingsWithoutReleaseDate,
+    IReadOnlyList<RuntimeViewings> Runtimes,
     IReadOnlyList<TagStatistics> Tags);

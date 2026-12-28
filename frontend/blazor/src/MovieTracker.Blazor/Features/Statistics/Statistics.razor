@@ -136,6 +136,55 @@
             }
         </div>
 
+        <h2 class="title is-5">Decades</h2>
+        <div class="box" data-test="decades">
+            @foreach (var decade in data.Decades)
+            {
+                <div class="mb-3">
+                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                        <span>@(decade.Decade)s</span>
+                        <span>@decade.Viewings</span>
+                    </div>
+                    <progress class="progress is-small is-primary" value="@decade.Viewings" max="@Most(data.Decades.Select(row => row.Viewings))">
+                        @decade.Viewings
+                    </progress>
+                </div>
+            }
+            @if (data.ViewingsWithoutReleaseDate > 0)
+            {
+                <p class="has-text-grey" data-test="without-release-date">
+                    @data.ViewingsWithoutReleaseDate viewings of movies that do not say when they came out.
+                </p>
+            }
+            else if (data.Decades.Count == 0)
+            {
+                <p class="has-text-grey">Nothing to show yet.</p>
+            }
+        </div>
+
+        <h2 class="title is-5">Runtimes</h2>
+        <div class="box" data-test="runtimes">
+            @foreach (var band in data.Runtimes)
+            {
+                <div class="mb-3">
+                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                        <span>@RuntimeLabel(band)</span>
+                        <span>@band.Viewings</span>
+                    </div>
+                    <progress class="progress is-small is-danger" value="@band.Viewings" max="@Most(data.Runtimes.Select(row => row.Viewings))">
+                        @band.Viewings
+                    </progress>
+                </div>
+            }
+            @if (data.Totals.ViewingsWithKnownRuntime < data.Totals.Viewings)
+            {
+                <p class="has-text-grey" data-test="without-runtime">
+                    Over @data.Totals.ViewingsWithKnownRuntime of @data.Totals.Viewings viewings;
+                    the others do not say how long they are.
+                </p>
+            }
+        </div>
+
         <h2 class="title is-5">Tags</h2>
         <div class="box" data-test="tags">
             @foreach (var tag in data.Tags)
@@ -170,6 +219,14 @@
 
     /// <summary>Whole hours, which is how long a diary is talked about.</summary>
     private static int Hours(ViewingTotals totals) => (int)Math.Round(totals.RuntimeMinutes / 60m);
+
+    /// <summary>A runtime band as it is read, from the bounds the API describes it with.</summary>
+    private static string RuntimeLabel(RuntimeViewings band) => band switch
+    {
+        { ToMinutes: null } => $"{band.FromMinutes} min and up",
+        { FromMinutes: 0 } => $"Under {band.ToMinutes} min",
+        _ => $"{band.FromMinutes}\u2013{band.ToMinutes} min",
+    };
 
     /// <summary>The rating in stars, as it is shown, from the half stars the API counts in.</summary>
     private static string Stars(decimal? halfStars) =>
