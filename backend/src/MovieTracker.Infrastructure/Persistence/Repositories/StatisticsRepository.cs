@@ -19,6 +19,7 @@ internal sealed class StatisticsRepository(MovieTrackerDbContext db) : IStatisti
                 entry.Liked,
                 entry.Review != null,
                 entry.Movie.RuntimeMinutes,
+                entry.Movie.ReleaseDate,
                 entry.Movie.Genres.Select(genre => genre.Name).ToArray(),
                 entry.Tags))
             .ToListAsync(cancellationToken);
@@ -39,9 +40,19 @@ internal sealed record ViewingRow(
     bool Liked,
     bool HasReview,
     int? RuntimeMinutes,
+    DateOnly? ReleaseDate,
     string[] GenreNames,
     string[] Tags)
 {
-    public ViewingFact ToModel() =>
-        new(MovieId, WatchedOn, Rating, IsRewatch, Liked, HasReview, RuntimeMinutes, GenreNames, Tags);
+    public ViewingFact ToModel() => new(
+        MovieId,
+        WatchedOn,
+        Rating,
+        IsRewatch,
+        Liked,
+        HasReview,
+        RuntimeMinutes,
+        ReleaseDate?.Year,
+        GenreNames,
+        Tags);
 }

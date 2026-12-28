@@ -1152,7 +1152,16 @@ components:
 
     Statistics:
       type: object
-      required: [totals, viewingsPerMonth, ratings, genres, viewingsWithoutGenre, tags]
+      required:
+        - totals
+        - viewingsPerMonth
+        - ratings
+        - genres
+        - viewingsWithoutGenre
+        - decades
+        - viewingsWithoutReleaseDate
+        - runtimes
+        - tags
       properties:
         totals: { $ref: '#/components/schemas/ViewingTotals' }
         viewingsPerMonth:
@@ -1172,6 +1181,21 @@ components:
         viewingsWithoutGenre:
           type: integer
           description: Viewings of movies that have no genre, which `genres` cannot account for.
+        decades:
+          type: array
+          description: |
+            The decades the watched movies came out in, oldest first, from the oldest watched decade to the newest
+            and including the ones in between that nothing was watched from.
+          items: { $ref: '#/components/schemas/DecadeViewings' }
+        viewingsWithoutReleaseDate:
+          type: integer
+          description: Viewings of movies that do not say when they came out, which `decades` cannot account for.
+        runtimes:
+          type: array
+          description: |
+            How long the watched movies are, in fixed bands, shortest first. Only the viewings of movies that say
+            how long they are, which `viewingsWithKnownRuntime` counts.
+          items: { $ref: '#/components/schemas/RuntimeViewings' }
         tags:
           type: array
           description: The most used tags of the viewings, most used first.
@@ -1262,6 +1286,28 @@ components:
           minimum: 1
           maximum: 10
           description: 'In half stars: 1 is half a star, 10 is five stars.'
+        viewings: { type: integer }
+
+    DecadeViewings:
+      type: object
+      required: [decade, viewings]
+      properties:
+        decade:
+          type: integer
+          description: Its first year, so 1970 is the 1970s.
+        viewings: { type: integer }
+
+    RuntimeViewings:
+      type: object
+      required: [fromMinutes, viewings]
+      properties:
+        fromMinutes:
+          type: integer
+          description: The shortest runtime of the band, included.
+        toMinutes:
+          type: integer
+          nullable: true
+          description: The runtime the next band starts at, excluded. Null in the last, open-ended band.
         viewings: { type: integer }
 
     GenreStatistics:

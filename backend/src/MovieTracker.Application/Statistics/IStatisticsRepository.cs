@@ -19,6 +19,7 @@ public interface IStatisticsRepository
 /// <param name="MovieId">To count distinct movies; a movie watched twice gives two facts with the same ID.</param>
 /// <param name="HasReview">Whether something was written, not what: the text itself is never counted.</param>
 /// <param name="RuntimeMinutes">Of the movie, null if it does not say.</param>
+/// <param name="ReleaseYear">Of the movie, null if it does not say. Only the year, since only the decade is counted.</param>
 /// <param name="GenreNames">Of the movie, empty if it has none.</param>
 /// <param name="Tags">Of the viewing, in their normalized form.</param>
 public sealed record ViewingFact(
@@ -29,5 +30,6 @@ public sealed record ViewingFact(
     bool Liked,
     bool HasReview,
     int? RuntimeMinutes,
+    int? ReleaseYear,
     IReadOnlyList<string> GenreNames,
     IReadOnlyList<string> Tags);

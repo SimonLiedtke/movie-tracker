@@ -137,6 +137,55 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
     }
 
     [Fact]
+    public async Task Decades_come_from_when_the_watched_movies_came_out()
+    {
+        var alien = await CreateMovieAsync("Alien", releaseDate: "1979-05-25");
+        var heat = await CreateMovieAsync("Heat", releaseDate: "1995-12-15");
+        await LogAsync(alien.Id, "2026-10-31");
+        await LogAsync(heat.Id, "2026-10-30");
+
+        var statistics = await GetAsync();
+
+        // The 1980s are in between and say they are empty.
+        Assert.Equal(
+            [(1970, 1), (1980, 0), (1990, 1)],
+            statistics.Decades.Select(decade => (decade.Decade, decade.Viewings)));
+        Assert.Equal(0, statistics.ViewingsWithoutReleaseDate);
+    }
+
+    [Fact]
+    public async Task A_movie_without_a_release_date_is_counted_apart_instead_of_dropped()
+    {
+        var movie = await CreateMovieAsync("Home Video", releaseDate: null);
+        await LogAsync(movie.Id, "2026-10-31");
+
+        var statistics = await GetAsync();
+
+        // There is no range of decades to draw at all, as opposed to one nothing was watched in.
+        Assert.Empty(statistics.Decades);
+        Assert.Equal(1, statistics.ViewingsWithoutReleaseDate);
+    }
+
+    [Fact]
+    public async Task Runtimes_are_counted_in_the_fixed_bands()
+    {
+        var short_ = await CreateMovieAsync("Short", runtimeMinutes: 89);
+        var long_ = await CreateMovieAsync("Heat", releaseDate: "1995-12-15", runtimeMinutes: 170);
+        var unknown = await CreateMovieAsync("Home Video", releaseDate: null, runtimeMinutes: null);
+        await LogAsync(short_.Id, "2026-10-31");
+        await LogAsync(long_.Id, "2026-10-30");
+        await LogAsync(unknown.Id, "2026-10-29");
+
+        var runtimes = (await GetAsync()).Runtimes;
+
+        Assert.Equal(
+            [(0, 90, 1), (90, 120, 0), (120, 150, 0), (150, (int?)null, 1)],
+            runtimes.Select(band => (band.FromMinutes, band.ToMinutes, band.Viewings)));
+        // The movie that does not say how long it is, is in no band.
+        Assert.Equal(2, runtimes.Sum(band => band.Viewings));
+    }
+
+    [Fact]
     public async Task Tags_are_counted_in_the_form_they_are_stored_in()
     {
         var movie = await CreateMovieAsync();

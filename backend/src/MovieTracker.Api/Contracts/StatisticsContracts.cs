@@ -6,6 +6,12 @@ namespace MovieTracker.Api.Contracts;
 /// its movie, so these add up to more than the viewings.</param>
 /// <param name="ViewingsWithoutGenre">Viewings of movies that have no genre, which <paramref name="Genres"/> cannot
 /// account for.</param>
+/// <param name="Decades">The decades the watched movies came out in, oldest first, from the oldest watched decade
+/// to the newest and including the ones in between that nothing was watched from.</param>
+/// <param name="ViewingsWithoutReleaseDate">Viewings of movies that do not say when they came out, which
+/// <paramref name="Decades"/> cannot account for.</param>
+/// <param name="Runtimes">How long the watched movies are, in fixed bands, shortest first. Only the viewings of
+/// movies that say how long they are, which `viewingsWithKnownRuntime` counts.</param>
 /// <param name="Tags">The most used tags of the viewings, most used first.</param>
 public sealed record StatisticsResponse(
     ViewingTotalsResponse Totals,
@@ -13,6 +19,9 @@ public sealed record StatisticsResponse(
     IReadOnlyList<RatingCountResponse> Ratings,
     IReadOnlyList<GenreStatisticsResponse> Genres,
     int ViewingsWithoutGenre,
+    IReadOnlyList<DecadeViewingsResponse> Decades,
+    int ViewingsWithoutReleaseDate,
+    IReadOnlyList<RuntimeViewingsResponse> Runtimes,
     IReadOnlyList<TagStatisticsResponse> Tags);
 
 /// <summary>The whole diary in numbers, over its whole time, not only the months of the chart.</summary>
@@ -53,6 +62,13 @@ public sealed record MonthlyViewingsResponse(DateOnly Month, int Viewings);
 
 /// <param name="Rating">In half stars: 1 is half a star, 10 is five stars.</param>
 public sealed record RatingCountResponse(int Rating, int Viewings);
+
+/// <param name="Decade">Its first year, so 1970 is the 1970s.</param>
+public sealed record DecadeViewingsResponse(int Decade, int Viewings);
+
+/// <param name="FromMinutes">The shortest runtime of the band, included.</param>
+/// <param name="ToMinutes">The runtime the next band starts at, excluded. Null in the last, open-ended band.</param>
+public sealed record RuntimeViewingsResponse(int FromMinutes, int? ToMinutes, int Viewings);
 
 /// <param name="AverageRating">In half stars, over the rated viewings of this genre; null while none is rated.</param>
 public sealed record GenreStatisticsResponse(string Name, int Viewings, decimal? AverageRating);

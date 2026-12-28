@@ -122,6 +122,11 @@ internal static class Mappings
             .Select(genre => new GenreStatisticsResponse(genre.Name, genre.Viewings, genre.AverageHalfStars))
             .ToList(),
         statistics.ViewingsWithoutGenre,
+        statistics.Decades.Select(decade => new DecadeViewingsResponse(decade.Decade, decade.Viewings)).ToList(),
+        statistics.ViewingsWithoutReleaseDate,
+        statistics.Runtimes
+            .Select(runtime => new RuntimeViewingsResponse(runtime.FromMinutes, runtime.ToMinutes, runtime.Viewings))
+            .ToList(),
         statistics.Tags.Select(tag => new TagStatisticsResponse(tag.Tag, tag.Viewings, tag.AverageHalfStars)).ToList());
 
     private static ViewingTotalsResponse ToResponse(this ViewingTotals totals) => new(

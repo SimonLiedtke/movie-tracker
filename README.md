@@ -146,12 +146,16 @@ error.
   part of the answer, since a gap is part of the picture. The totals above are not limited to these months.
 - **How often each rating was given**, over all ten half-star steps, including the ones never given: an empty bar
   is what makes the shape readable.
+- **The decades** the watched movies came out in, from the oldest watched decade to the newest. The decades in
+  between that nothing was watched from are part of the answer; a decade the user never reached is not.
+- **How long the watched movies are**, in the fixed bands under 90, 90 to 120, 120 to 150 and 150 minutes and up.
+  The upper end of a band is the lower end of the next, so a film of exactly two hours is a "120 to 150" one.
 - **Genres** of the watched movies, and **the most used tags** of the viewings, each with their own average
   rating. A viewing counts for each genre of its movie, so the genre counts add up to more than the viewings.
 - Averages are in half stars, like every rating of the API, and are over the rated viewings only. `runtimeMinutes`
-  and `releaseDate` are optional and manually added movies often have neither, so the hours come with
-  `viewingsWithKnownRuntime`, and movies without a genre are counted in `viewingsWithoutGenre` instead of being
-  dropped from the breakdown. The page says what each number is based on rather than presenting a partial sum as
+  and `releaseDate` are optional and manually added movies often have neither, so the hours and the runtime bands
+  come with `viewingsWithKnownRuntime`, movies without a genre are counted in `viewingsWithoutGenre` and ones
+  without a release date in `viewingsWithoutReleaseDate`, instead of being dropped from their breakdown. The page says what each number is based on rather than presenting a partial sum as
   the whole truth.
 - The counting happens in `StatisticsService` from one row per viewing, not in SQL. A personal diary is small
   enough that one testable place for the arithmetic is the better trade; if that ever stops being true, the

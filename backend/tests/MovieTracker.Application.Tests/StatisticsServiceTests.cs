@@ -26,6 +26,7 @@ public sealed class StatisticsServiceTests
         bool liked = false,
         bool hasReview = false,
         int? runtimeMinutes = null,
+        int? releaseYear = null,
         string[]? genres = null,
         string[]? tags = null,
         Guid? movieId = null) =>
@@ -37,6 +38,7 @@ public sealed class StatisticsServiceTests
             liked,
             hasReview,
             runtimeMinutes,
+            releaseYear,
             genres ?? [],
             tags ?? []);
 
@@ -187,6 +189,78 @@ public sealed class StatisticsServiceTests
         var statistics = await GetAsync(Viewing(genres: ["Horror"], rating: null));
 
         Assert.Null(Assert.Single(statistics.Genres).AverageHalfStars);
+    }
+
+    [Fact]
+    public async Task Decades_run_from_the_oldest_watched_one_to_the_newest()
+    {
+        var statistics = await GetAsync(
+            Viewing(releaseYear: 1979),
+            Viewing(releaseYear: 1986),
+            Viewing(releaseYear: 2026));
+
+        // The 1990s, 2000s and 2010s are empty, and say so: a decade the user skipped is part of the picture.
+        Assert.Equal(
+            [(1970, 1), (1980, 1), (1990, 0), (2000, 0), (2010, 0), (2020, 1)],
+            statistics.Decades.Select(decade => (decade.Decade, decade.Viewings)));
+    }
+
+    [Fact]
+    public async Task A_year_counts_for_the_decade_it_starts()
+    {
+        var statistics = await GetAsync(Viewing(releaseYear: 1980), Viewing(releaseYear: 1989));
+
+        // 1980 and 1989 are both the 1980s; 1990 would not be.
+        Assert.Equal(2, Assert.Single(statistics.Decades).Viewings);
+        Assert.Equal(1980, statistics.Decades[0].Decade);
+    }
+
+    [Fact]
+    public async Task Movies_that_do_not_say_when_they_came_out_are_counted_instead_of_dropped()
+    {
+        var statistics = await GetAsync(Viewing(releaseYear: 1979), Viewing(), Viewing());
+
+        Assert.Equal(2, statistics.ViewingsWithoutReleaseDate);
+        Assert.Equal(1, Assert.Single(statistics.Decades).Viewings);
+    }
+
+    [Fact]
+    public async Task A_diary_without_a_single_release_date_has_no_decades_at_all()
+    {
+        var statistics = await GetAsync(Viewing(), Viewing());
+
+        // There is no range to draw, as opposed to a range in which nothing was watched.
+        Assert.Empty(statistics.Decades);
+        Assert.Equal(2, statistics.ViewingsWithoutReleaseDate);
+    }
+
+    [Fact]
+    public async Task Runtimes_are_counted_in_the_fixed_bands_including_the_empty_ones()
+    {
+        var statistics = await GetAsync(
+            Viewing(runtimeMinutes: 89),
+            Viewing(runtimeMinutes: 117),
+            Viewing(runtimeMinutes: 170),
+            // Says nothing about its runtime, so it is in no band at all.
+            Viewing(runtimeMinutes: null));
+
+        Assert.Equal(
+            [(0, 90, 1), (90, 120, 1), (120, 150, 0), (150, (int?)null, 1)],
+            statistics.Runtimes.Select(band => (band.FromMinutes, band.ToMinutes, band.Viewings)));
+    }
+
+    [Theory]
+    [InlineData(90, 90)]
+    [InlineData(119, 90)]
+    [InlineData(120, 120)]
+    [InlineData(150, 150)]
+    public async Task A_runtime_belongs_to_the_band_it_starts(int runtime, int expectedBand)
+    {
+        // The upper end of a band is the lower end of the next, so exactly two hours is a "120 to 150" movie.
+        var statistics = await GetAsync(Viewing(runtimeMinutes: runtime));
+
+        var band = Assert.Single(statistics.Runtimes, band => band.Viewings == 1);
+        Assert.Equal(expectedBand, band.FromMinutes);
     }
 
     [Fact]

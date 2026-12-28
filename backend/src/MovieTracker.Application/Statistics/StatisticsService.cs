@@ -13,6 +13,12 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
     /// <summary>How many tags <see cref="StatisticsView.Tags"/> holds: enough to see a habit, few enough to read.</summary>
     public const int TopTags = 10;
 
+    /// <summary>
+    /// The runtime bands of <see cref="StatisticsView.Runtimes"/>: from (included) and to (excluded), so a movie of
+    /// exactly two hours is in the band that starts at 120. The last one is open-ended.
+    /// </summary>
+    private static readonly (int From, int? To)[] RuntimeBands = [(0, 90), (90, 120), (120, 150), (150, null)];
+
     public async Task<StatisticsView> GetAsync(Guid userId, CancellationToken cancellationToken)
     {
         var viewings = await statistics.ListViewingsAsync(userId, cancellationToken);
@@ -24,6 +30,9 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
             PerRating(viewings),
             PerGenre(viewings),
             viewings.Count(viewing => viewing.GenreNames.Count == 0),
+            PerDecade(viewings),
+            viewings.Count(viewing => viewing.ReleaseYear is null),
+            PerRuntime(viewings),
             PerTag(viewings));
     }
 
@@ -77,6 +86,43 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
             .Select(halfStars => new RatingCount(new Rating(halfStars), counts.GetValueOrDefault(halfStars)))
             .ToList();
     }
+
+    /// <summary>
+    /// The decades from the oldest watched one to the newest, including the ones in between that nothing was
+    /// watched from: a decade the user skipped is part of the picture, one they never reached is not.
+    /// </summary>
+    private static IReadOnlyList<DecadeViewings> PerDecade(IReadOnlyList<ViewingFact> viewings)
+    {
+        var counts = viewings
+            .Where(viewing => viewing.ReleaseYear is not null)
+            .GroupBy(viewing => viewing.ReleaseYear!.Value / 10 * 10)
+            .ToDictionary(group => group.Key, group => group.Count());
+
+        if (counts.Count == 0)
+        {
+            return [];
+        }
+
+        var oldest = counts.Keys.Min();
+        var newest = counts.Keys.Max();
+        return Enumerable
+            .Range(0, (newest - oldest) / 10 + 1)
+            .Select(step => oldest + (step * 10))
+            .Select(decade => new DecadeViewings(decade, counts.GetValueOrDefault(decade)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// The fixed bands, including the empty ones. Only movies that say how long they are can be put in one.
+    /// </summary>
+    private static IReadOnlyList<RuntimeViewings> PerRuntime(IReadOnlyList<ViewingFact> viewings) =>
+        RuntimeBands
+            .Select(band => new RuntimeViewings(
+                band.From,
+                band.To,
+                viewings.Count(viewing =>
+                    viewing.RuntimeMinutes is { } runtime && runtime >= band.From && (band.To is not { } to || runtime < to))))
+            .ToList();
 
     /// <summary>A viewing counts for each genre of its movie, so the counts add up to more than the viewings.</summary>
     private static IReadOnlyList<GenreStatistics> PerGenre(IReadOnlyList<ViewingFact> viewings) =>
