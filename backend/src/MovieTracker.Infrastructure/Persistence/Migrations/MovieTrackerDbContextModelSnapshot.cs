@@ -154,6 +154,48 @@ namespace MovieTracker.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MovieTracker.Domain.Diary.DiaryShare", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("token");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_diary_shares");
+
+                    b.HasIndex("Token")
+                        .IsUnique()
+                        .HasDatabaseName("ix_diary_shares_token");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_diary_shares_user_id");
+
+                    b.ToTable("diary_shares", (string)null);
+                });
+
             modelBuilder.Entity("MovieTracker.Domain.Movies.Genre", b =>
                 {
                     b.Property<int>("Id")
@@ -501,6 +543,16 @@ namespace MovieTracker.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_diary_entries_users_user_id");
 
                     b.Navigation("Movie");
+                });
+
+            modelBuilder.Entity("MovieTracker.Domain.Diary.DiaryShare", b =>
+                {
+                    b.HasOne("MovieTracker.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_diary_shares_users_user_id");
                 });
 
             modelBuilder.Entity("MovieTracker.Domain.Movies.Movie", b =>

@@ -2,8 +2,8 @@
 
 Vue 3 single-page app for the Movie Tracker API, styled with [Bulma](https://bulma.io/). It does the
 same as the [Angular frontend](../angular/): sign in with Google, browse/search/filter movies, add and edit
-movies, log viewings in the diary (rating in half stars, review, rewatch, liked), manage the watchlist, and
-import a Letterboxd export.
+movies, log viewings in the diary (rating in half stars, review, rewatch, liked), share the diary by link,
+manage the watchlist, and import a Letterboxd export.
 
 Built with [Vite](https://vite.dev/), TypeScript, [Vue Router](https://router.vuejs.org/),
 [axios](https://axios-http.com/) for the API calls, and
@@ -36,7 +36,7 @@ npm run build    # type-check with vue-tsc, then production build in dist/
 | `src/core/api`           | The axios client, typed API clients, error messages, and models mirroring the backend contracts |
 | `src/core/auth`          | The signed-in user, route guards, and the axios interceptors (CSRF header, expired session) |
 | `src/shared`             | Reusable components (rating, pagination, poster, movie picker) and helpers       |
-| `src/features`           | Pages: sign-in, movies, diary, watchlist, Letterboxd import                      |
+| `src/features`           | Pages: sign-in, movies, diary, shared diary, watchlist, Letterboxd import        |
 | `src/router.ts`          | The routes, the guards that protect them, and the page titles                    |
 | `src/route-props.ts`     | How the pages get their inputs (route and query parameters) from the URL         |
 | `src/create-app.ts`      | Wires everything together; `src/main.ts` starts it in the browser                |

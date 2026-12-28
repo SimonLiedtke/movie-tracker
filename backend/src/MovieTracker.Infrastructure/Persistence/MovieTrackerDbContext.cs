@@ -18,6 +18,8 @@ public sealed class MovieTrackerDbContext(DbContextOptions<MovieTrackerDbContext
 
     public DbSet<DiaryEntry> DiaryEntries => Set<DiaryEntry>();
 
+    public DbSet<DiaryShare> DiaryShares => Set<DiaryShare>();
+
     public DbSet<WatchlistItem> WatchlistItems => Set<WatchlistItem>();
 
     public DbSet<User> Users => Set<User>();

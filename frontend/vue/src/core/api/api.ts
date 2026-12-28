@@ -7,6 +7,7 @@ import type {
   DiaryEntry,
   DiaryEntryRequest,
   DiaryQuery,
+  DiaryShare,
   Genre,
   ImportJob,
   Movie,
@@ -16,6 +17,7 @@ import type {
   MovieSummary,
   PageQuery,
   PagedResponse,
+  SharedDiary,
   WatchlistItem,
   WatchlistPage,
   WatchlistQuery,
@@ -134,6 +136,41 @@ function createDiaryApi(http: Http) {
   };
 }
 
+function createDiaryShareApi(http: Http) {
+  return {
+    /** The share of the user's diary. Fails with 404 while they have never shared it. */
+    get(): Promise<DiaryShare> {
+      return body(http.get<DiaryShare>(`${BASE}/diary-share`));
+    },
+
+    /**
+     * Turns the link on or off, creating it with a token the first time. The token survives being turned off,
+     * so turning the share on again hands out the same link.
+     */
+    setEnabled(isEnabled: boolean): Promise<DiaryShare> {
+      return body(http.put<DiaryShare>(`${BASE}/diary-share`, { isEnabled }));
+    },
+
+    /** Puts a new token in the link, which makes every link handed out so far stop working. */
+    regenerate(): Promise<DiaryShare> {
+      return body(http.post<DiaryShare>(`${BASE}/diary-share/token`, null));
+    },
+  };
+}
+
+function createSharedDiaryApi(http: Http) {
+  return {
+    /** A diary somebody shared by link. Needs no session; 404 if the link is unknown or turned off. */
+    get(token: string, query: PageQuery = {}): Promise<SharedDiary> {
+      return body(
+        http.get<SharedDiary>(`${BASE}/shared-diaries/${encodeURIComponent(token)}`, {
+          params: toSearchParams(query),
+        }),
+      );
+    },
+  };
+}
+
 function createWatchlistApi(http: Http) {
   return {
     list({
@@ -222,6 +259,8 @@ export function createApi(http: Http) {
     genres: createGenresApi(http),
     movies: createMoviesApi(http),
     diary: createDiaryApi(http),
+    diaryShare: createDiaryShareApi(http),
+    sharedDiary: createSharedDiaryApi(http),
     watchlist: createWatchlistApi(http),
     letterboxdImport: createLetterboxdImportApi(http),
     activityLog: createActivityLogApi(http),

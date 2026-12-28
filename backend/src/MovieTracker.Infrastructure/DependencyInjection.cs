@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IActivityLogRepository, ActivityLogRepository>();
         services.AddScoped<IDiaryRepository, DiaryRepository>();
+        services.AddScoped<IDiaryShareRepository, DiaryShareRepository>();
         services.AddScoped<IGenreRepository, GenreRepository>();
         services.AddScoped<IMovieRepository, MovieRepository>();
         services.AddScoped<IUserRepository, UserRepository>();

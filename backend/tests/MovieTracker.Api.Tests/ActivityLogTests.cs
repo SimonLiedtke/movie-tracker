@@ -10,6 +10,9 @@ public sealed class ActivityLogTests(ApiFactory factory) : ApiTestBase(factory)
     private Task<PagedResponse<ActivityLogEntryResponse>> ListAsync(string query = "") =>
         GetAsync<PagedResponse<ActivityLogEntryResponse>>($"/api/activity-log{query}");
 
+    private Task<HttpResponseMessage> ShareDiaryAsync(bool isEnabled) =>
+        Client.PutAsJsonAsync("/api/diary-share", new { isEnabled }, Ct);
+
     [Fact]
     public async Task The_log_is_empty_at_first()
     {
@@ -69,11 +72,23 @@ public sealed class ActivityLogTests(ApiFactory factory) : ApiTestBase(factory)
             Ct);
         Factory.Clock.Advance(tick);
         await Client.DeleteAsync($"/api/movies/{movie.Id}", Ct);
+        Factory.Clock.Advance(tick);
+        await ShareDiaryAsync(true);
+        Factory.Clock.Advance(tick);
+        await ShareDiaryAsync(false);
+        Factory.Clock.Advance(tick);
+        await ShareDiaryAsync(true);
+        Factory.Clock.Advance(tick);
+        await Client.PostAsync("/api/diary-share/token", content: null, Ct);
 
         var result = await ListAsync();
 
         Assert.Equal(
             [
+                (ActivityLogType.DiaryShareLinkReplaced, null, null),
+                (ActivityLogType.DiaryShareEnabled, null, null),
+                (ActivityLogType.DiaryShareDisabled, null, null),
+                (ActivityLogType.DiaryShareEnabled, null, null),
                 (ActivityLogType.MovieDeleted, "Aliens", null),
                 (ActivityLogType.MovieUpdated, "Aliens", null),
                 (ActivityLogType.DiaryEntryDeleted, "Alien", "Watched on 2026-10-31"),
@@ -85,7 +100,7 @@ public sealed class ActivityLogTests(ApiFactory factory) : ApiTestBase(factory)
                 (ActivityLogType.MovieAdded, "Alien", null),
             ],
             result.Items.Select(item => (item.Type, item.MovieTitle, item.Detail)));
-        Assert.Equal(9, result.TotalCount);
+        Assert.Equal(13, result.TotalCount);
     }
 
     [Fact]
@@ -137,6 +152,34 @@ public sealed class ActivityLogTests(ApiFactory factory) : ApiTestBase(factory)
         await Client.DeleteAsync($"/api/watchlist/{Guid.NewGuid()}", Ct);
         await Client.DeleteAsync($"/api/diary-entries/{Guid.NewGuid()}", Ct);
         await Client.PostAsJsonAsync("/api/diary-entries", new { movieId = movie.Id, watchedOn = "2999-01-01" }, Ct);
+        // Turning a share off before it was ever on shared nothing, and turning it off twice changes nothing.
+        await ShareDiaryAsync(false);
+        await ShareDiaryAsync(false);
+
+        Assert.Equal(before, (await ListAsync()).TotalCount);
+    }
+
+    [Fact]
+    public async Task Sharing_the_diary_is_logged_in_camel_case_and_about_no_movie()
+    {
+        await ShareDiaryAsync(true);
+
+        var json = await Client.GetStringAsync("/api/activity-log", Ct);
+
+        Assert.Contains("\"type\":\"diaryShareEnabled\"", json);
+        var entry = Assert.Single((await ListAsync()).Items);
+        // A share is about the whole diary, so its line names no movie and needs no detail.
+        Assert.Equal((ActivityLogType.DiaryShareEnabled, null, null, null), (entry.Type, entry.MovieId, entry.MovieTitle, entry.Detail));
+    }
+
+    [Fact]
+    public async Task Reading_a_shared_diary_is_not_logged_for_its_owner()
+    {
+        var share = await ReadAsync<DiaryShareResponse>(await ShareDiaryAsync(true), HttpStatusCode.OK);
+        var before = (await ListAsync()).TotalCount;
+
+        // Anonymous: a visitor of the link, not the owner.
+        Assert.Equal(HttpStatusCode.OK, (await Anonymous.GetAsync($"/api/shared-diaries/{share.Token}", Ct)).StatusCode);
 
         Assert.Equal(before, (await ListAsync()).TotalCount);
     }

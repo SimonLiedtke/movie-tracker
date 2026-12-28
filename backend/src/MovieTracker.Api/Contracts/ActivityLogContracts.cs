@@ -15,6 +15,15 @@ public enum ActivityLogType
     [JsonStringEnumMemberName("diaryEntryDeleted")]
     DiaryEntryDeleted,
 
+    [JsonStringEnumMemberName("diaryShareEnabled")]
+    DiaryShareEnabled,
+
+    [JsonStringEnumMemberName("diaryShareDisabled")]
+    DiaryShareDisabled,
+
+    [JsonStringEnumMemberName("diaryShareLinkReplaced")]
+    DiaryShareLinkReplaced,
+
     [JsonStringEnumMemberName("watchlistItemAdded")]
     WatchlistItemAdded,
 

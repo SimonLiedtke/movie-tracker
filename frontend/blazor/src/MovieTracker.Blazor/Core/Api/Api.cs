@@ -6,6 +6,8 @@ public sealed class Api(ApiClient client)
     public GenresApi Genres { get; } = new(client);
     public MoviesApi Movies { get; } = new(client);
     public DiaryApi Diary { get; } = new(client);
+    public DiaryShareApi DiaryShare { get; } = new(client);
+    public SharedDiaryApi SharedDiary { get; } = new(client);
     public WatchlistApi Watchlist { get; } = new(client);
     public LetterboxdImportApi LetterboxdImport { get; } = new(client);
     public ActivityLogApi ActivityLog { get; } = new(client);
@@ -122,6 +124,36 @@ public sealed class DiaryApi(ApiClient client)
         client.PutJsonAsync($"/api/diary-entries/{id}", request, ApiJson.Default.DiaryEntryRequest, ApiJson.Default.DiaryEntry);
 
     public Task DeleteAsync(Guid id) => client.SendAsync(HttpMethod.Delete, $"/api/diary-entries/{id}");
+}
+
+public sealed class DiaryShareApi(ApiClient client)
+{
+    /// <summary>The share of the user's diary. Fails with 404 while they have never shared it.</summary>
+    public Task<DiaryShare> GetAsync() => client.GetAsync("/api/diary-share", ApiJson.Default.DiaryShare);
+
+    /// <summary>
+    /// Turns the link on or off, creating it with a token the first time. The token survives being turned off, so
+    /// turning the share on again hands out the same link.
+    /// </summary>
+    public Task<DiaryShare> SetEnabledAsync(bool isEnabled) => client.PutJsonAsync(
+        "/api/diary-share", new DiaryShareRequest(isEnabled), ApiJson.Default.DiaryShareRequest, ApiJson.Default.DiaryShare);
+
+    /// <summary>Puts a new token in the link, which makes every link handed out so far stop working.</summary>
+    public Task<DiaryShare> RegenerateAsync() =>
+        client.PostAsync("/api/diary-share/token", ApiJson.Default.DiaryShare);
+}
+
+public sealed class SharedDiaryApi(ApiClient client)
+{
+    /// <summary>A diary somebody shared by link. Needs no session; 404 if the link is unknown or turned off.</summary>
+    public Task<SharedDiary> GetAsync(string token, PageQuery? query = null)
+    {
+        query ??= new PageQuery();
+        return client.GetAsync(
+            $"/api/shared-diaries/{Uri.EscapeDataString(token)}"
+                + QueryString.Build(("page", query.Page), ("pageSize", query.PageSize)),
+            ApiJson.Default.SharedDiary);
+    }
 }
 
 public sealed class WatchlistApi(ApiClient client)

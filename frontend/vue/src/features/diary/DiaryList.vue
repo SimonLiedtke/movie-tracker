@@ -184,6 +184,7 @@ async function deleteEntry(entry: DiaryEntry): Promise<void> {
       <h1 class="title level-item">Diary</h1>
     </div>
     <div class="level-right">
+      <RouterLink class="button is-light level-item mr-2" to="/diary/share">Share</RouterLink>
       <RouterLink class="button is-primary level-item" to="/diary/new">Log a viewing</RouterLink>
     </div>
   </div>

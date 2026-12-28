@@ -3,8 +3,8 @@
 [Blazor WebAssembly](https://learn.microsoft.com/aspnet/core/blazor/) single-page app for the Movie Tracker API, styled
 with [Bulma](https://bulma.io/). It does the same as the [Angular](../angular/) and [Vue](../vue/) frontends: sign in
 with Google, browse/search/filter movies, add and edit movies (with a poster from an image file or a URL), log viewings
-in the diary (rating in half stars, review, tags, rewatch, liked), manage the watchlist (filters, notes, tags), see the
-activity log, and import a Letterboxd export.
+in the diary (rating in half stars, review, tags, rewatch, liked), share the diary by link, manage the watchlist
+(filters, notes, tags), see the activity log, and import a Letterboxd export.
 
 The app runs in the browser (WebAssembly), as C# and Razor components, and talks to the API with `HttpClient`.
 Like the other frontends, it never handles tokens: signing in happens on the backend, which sets an HttpOnly session
@@ -42,7 +42,7 @@ dotnet publish src/MovieTracker.Blazor -c Release -o publish   # static files in
 | `src/MovieTracker.Blazor/Core/Auth`         | The signed-in user, and the HTTP handler (CSRF header, expired session)              |
 | `src/MovieTracker.Blazor/Core`              | Helpers: dates, ratings, tags, query parameters                                      |
 | `src/MovieTracker.Blazor/Shared`            | Reusable components (rating, pagination, poster, movie picker, tag list)             |
-| `src/MovieTracker.Blazor/Features`          | Pages: sign-in, movies, diary, watchlist, activity log, Letterboxd import            |
+| `src/MovieTracker.Blazor/Features`          | Pages: sign-in, movies, diary, shared diary, watchlist, activity log, Letterboxd import |
 | `src/MovieTracker.Blazor/Layout`            | The navigation bar and footer, and the guard that sends visitors without a session to the sign-in page |
 | `src/MovieTracker.Blazor/wwwroot`           | `index.html`, the stylesheet (`bulma.min.css`, vendored) and the icons               |
 | `src/MovieTracker.Blazor.DevServer`         | The development server (see above)                                                   |

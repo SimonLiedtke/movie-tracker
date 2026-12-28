@@ -41,6 +41,12 @@ const IMPORT = entry({
 });
 const ENTRIES = [VIEWING, NOTE, DELETED, IMPORT];
 
+const SHARES = [
+  entry({ id: 'a6', type: 'diaryShareLinkReplaced', occurredAt: '2026-11-08T11:00:00Z' }),
+  entry({ id: 'a5', type: 'diaryShareDisabled', occurredAt: '2026-11-08T10:00:00Z' }),
+  entry({ id: 'a4', type: 'diaryShareEnabled', occurredAt: '2026-11-08T09:00:00Z' }),
+];
+
 const paged = (
   items: ActivityLogEntry[],
   { page = 1, totalCount = items.length } = {},
@@ -104,6 +110,17 @@ describe('ActivityLog', () => {
     expect(rows(page)[2].find('a').exists()).toBe(false);
     expect(rows(page)[2].text()).toContain('Deleted a movie');
     expect(rows(page)[2].text()).toContain('Home Video');
+  });
+
+  it('names every way of sharing the diary, none of which is about a movie', async () => {
+    const { page } = await openWith(SHARES);
+
+    expect(rows(page).map((row) => row.findAll('td')[1].text().trim())).toEqual([
+      'Replaced the diary share link',
+      'Stopped sharing the diary',
+      'Shared the diary by link',
+    ]);
+    expect(rows(page).every((row) => !row.find('a').exists())).toBe(true);
   });
 
   it('shows an action that is not about a movie without one', async () => {

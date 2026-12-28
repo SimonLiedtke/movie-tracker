@@ -23,6 +23,7 @@ const PAGES: [url: string, title: string][] = [
   ['/movies/42/edit', 'Edit movie · Movie Tracker'],
   ['/diary', 'Diary · Movie Tracker'],
   ['/diary/new', 'Log a viewing · Movie Tracker'],
+  ['/diary/share', 'Share your diary · Movie Tracker'],
   ['/diary/42/edit', 'Edit diary entry · Movie Tracker'],
   ['/watchlist', 'Watchlist · Movie Tracker'],
   ['/activity', 'Activity log · Movie Tracker'],
@@ -43,6 +44,18 @@ describe('router', () => {
     expect(route.path).toBe('/');
     expect(route.query).toEqual({ returnUrl: url });
     expect(document.title).toBe('Sign in · Movie Tracker');
+  });
+
+  it('shows a shared diary to anybody, signed in or not', async () => {
+    // Whoever has the link may read that diary; there is nothing to sign in for.
+    for (const signedIn of [true, false]) {
+      const route = await go(signedIn, '/shared/diary/ABCDEFGHJKMNPQRSTVWXYZ0123456789?page=2');
+
+      expect(route.name).toBe('shared-diary');
+      expect(route.params).toEqual({ token: 'ABCDEFGHJKMNPQRSTVWXYZ0123456789' });
+      expect(route.query).toEqual({ page: '2' });
+      expect(document.title).toBe('Shared diary · Movie Tracker');
+    }
   });
 
   it('remembers the query of the page the user wanted to see', async () => {

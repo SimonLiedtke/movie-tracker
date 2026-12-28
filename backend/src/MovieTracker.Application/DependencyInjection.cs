@@ -15,6 +15,7 @@ public static class DependencyInjection
     {
         services.AddScoped<ActivityLogService>();
         services.AddScoped<DiaryService>();
+        services.AddScoped<DiaryShareService>();
         services.AddScoped<GenreService>();
         services.AddScoped<MovieService>();
         services.AddScoped<UserAccountService>();

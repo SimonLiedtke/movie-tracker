@@ -119,6 +119,26 @@ export interface DiaryQuery {
   pageSize?: number;
 }
 
+/**
+ * The share link of the signed-in user's diary. `token` is the secret of the link, so treat it like a password:
+ * whoever has it reads the whole diary. The link is `<origin>/shared/diary/<token>`.
+ */
+export interface DiaryShare {
+  token: string;
+  /** Whether the link works. While false, the diary is private and the link reads as unknown. */
+  isEnabled: boolean;
+  createdAt: string;
+  /** When the share was last turned on or off, or given a new token. */
+  updatedAt: string;
+}
+
+/** A diary somebody shared by link, as a visitor of the link sees it. */
+export interface SharedDiary {
+  /** The display name of the diary's owner. */
+  ownerName: string;
+  entries: PagedResponse<DiaryEntry>;
+}
+
 export interface WatchlistItem {
   movie: MovieRef;
   addedAt: string;
@@ -141,6 +161,9 @@ export type ActivityType =
   | 'diaryEntryAdded'
   | 'diaryEntryUpdated'
   | 'diaryEntryDeleted'
+  | 'diaryShareEnabled'
+  | 'diaryShareDisabled'
+  | 'diaryShareLinkReplaced'
   | 'watchlistItemAdded'
   | 'watchlistNoteChanged'
   | 'watchlistTagsChanged'

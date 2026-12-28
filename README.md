@@ -126,7 +126,8 @@ is available at http://localhost:5080/openapi/v1.json.
 
 The **Activity** page of the frontend (`/activity`, `GET /api/activity-log`) lists what the signed-in user did that
 modified the database, most recent first and with the time: logging, changing and deleting viewings (including
-rating changes), putting movies on the watchlist, changing their notes and tags and removing them, adding, changing, importing
+rating changes), sharing the diary by link (turning it on, turning it off and replacing the link), putting movies on
+the watchlist, changing their notes and tags and removing them, adding, changing, importing
 and deleting movies, and Letterboxd imports (one line per import). The use cases write each line in the same save
 as the change itself. Saving something unchanged (e.g. the same note again) is not logged. The log keeps the movie's
 title, so a line about a deleted movie still reads well. Nothing is logged for actions that happened before the log was added.
@@ -152,6 +153,42 @@ the same tag is not added again under a slightly different name.
   entries and the watchlist items have a `tags` array, see `api/openapi.yaml`. Tag changes are in the activity log. The tags are a
   `text[]` column of `diary_entries` and `watchlist_items`.
 - The Letterboxd import does not read Letterboxd's tags.
+
+## Sharing a diary
+
+A user can share their whole diary by link. Whoever opens the link reads that diary without signing in,
+and nothing else of the owner: not their watchlist, their movies or their activity log, and nothing can be
+changed through it.
+
+- The link is `<origin>/shared/diary/<token>`. Its token is the only thing that protects the diary, so it is
+  160 bits from the cryptographic random number generator, written in
+  [Crockford's base32](https://www.crockford.com/base32.html) alphabet: 32 characters of the digits and the
+  letters without `I`, `L`, `O` and `U`. It carries neither the owner's identity nor the time it was made.
+  Case does not matter, hyphens may group it, and `I`, `L` and `O` are read as `1`, `1` and `0`, so a link
+  survives being read aloud, written down or typed again.
+- A share does not expire. It is on or off, and turning it off keeps the token, so turning it on again hands out
+  the same link -- a link already sent to someone keeps working after a pause. A link that reached someone it
+  should not have is retired with **New link**, which puts a new token in its place and makes every link handed
+  out so far stop working.
+- While a share is off, its link answers exactly like a token that never existed, so nobody can tell from the
+  outside whether a diary was ever shared.
+- A shared diary is the whole diary, newest viewing first, with the rating, the review, the tags and the rewatch
+  and liked marks of each entry -- the same data as `GET /api/diary-entries`. It shows the owner's display name,
+  never their email address.
+- Posters of manually added movies are served from this app and are otherwise readable by their owner only, so a
+  shared entry points at `/api/shared-diaries/{token}/movies/{movieId}/poster` instead. That URL only serves
+  movies the shared diary has an entry about: the token opens the diary, not the owner's whole collection.
+- Every change to a share is a line of the owner's [activity log](#activity-log): turning the sharing on, turning it
+  off and replacing the link. So the owner can see afterwards since when their diary has been readable by link, and
+  that a link they no longer trust was really replaced. Reading a shared diary is not logged: the log says what its
+  owner did, and a visitor is not told apart from the next one anyway.
+- In the frontends, **Share** on the diary page opens `/diary/share`, which creates the link, copies it, turns
+  sharing off and on again, and replaces the link with **New link**. A visitor opens `/shared/diary/<token>`,
+  which besides the sign-in page is the only page that needs no session; it shows the viewings with their
+  posters and has nothing to click into the owner's account.
+- The API is `GET`/`PUT /api/diary-share` and `POST /api/diary-share/token` for the owner, and
+  `GET /api/shared-diaries/{token}` for a visitor, see `api/openapi.yaml`. The share is one row of
+  `diary_shares` and is deleted with its user.
 
 ## Signing in with Google
 

@@ -34,6 +34,11 @@ const protectedRoutes: Routes = [
     loadComponent: () => import('./features/diary/diary-entry-form').then((m) => m.DiaryEntryForm),
   },
   {
+    path: 'diary/share',
+    title: 'Share your diary · Movie Tracker',
+    loadComponent: () => import('./features/diary/diary-share').then((m) => m.DiaryShare),
+  },
+  {
     path: 'diary/:id/edit',
     title: 'Edit diary entry · Movie Tracker',
     loadComponent: () => import('./features/diary/diary-entry-form').then((m) => m.DiaryEntryForm),
@@ -63,6 +68,12 @@ export const routes: Routes = [
     title: 'Sign in · Movie Tracker',
     canActivate: [guestGuard],
     loadComponent: () => import('./features/login/login').then((m) => m.Login),
+  },
+  {
+    // A share link needs no session: whoever has it reads that diary, and nothing else.
+    path: 'shared/diary/:token',
+    title: 'Shared diary · Movie Tracker',
+    loadComponent: () => import('./features/shared-diary/shared-diary').then((m) => m.SharedDiary),
   },
   { path: '', canActivateChild: [authGuard], children: protectedRoutes },
   { path: '**', redirectTo: '' },

@@ -7,6 +7,7 @@ import {
   DiaryEntry,
   DiaryEntryRequest,
   DiaryQuery,
+  DiaryShare,
   Genre,
   ImportJob,
   Movie,
@@ -16,6 +17,7 @@ import {
   MovieSummary,
   PageQuery,
   PagedResponse,
+  SharedDiary,
   WatchlistItem,
   WatchlistPage,
   WatchlistQuery,
@@ -119,6 +121,41 @@ export class DiaryApi {
 
   delete(id: string): Observable<void> {
     return this.http.delete<void>(`${BASE}/diary-entries/${id}`);
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class DiaryShareApi {
+  private readonly http = inject(HttpClient);
+
+  /** The share of the user's diary. Fails with 404 while they have never shared it. */
+  get(): Observable<DiaryShare> {
+    return this.http.get<DiaryShare>(`${BASE}/diary-share`);
+  }
+
+  /**
+   * Turns the link on or off, creating it with a token the first time. The token survives being turned off, so
+   * turning the share on again hands out the same link.
+   */
+  setEnabled(isEnabled: boolean): Observable<DiaryShare> {
+    return this.http.put<DiaryShare>(`${BASE}/diary-share`, { isEnabled });
+  }
+
+  /** Puts a new token in the link, which makes every link handed out so far stop working. */
+  regenerate(): Observable<DiaryShare> {
+    return this.http.post<DiaryShare>(`${BASE}/diary-share/token`, null);
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class SharedDiaryApi {
+  private readonly http = inject(HttpClient);
+
+  /** A diary somebody shared by link. Needs no session; 404 if the link is unknown or turned off. */
+  get(token: string, query: PageQuery = {}): Observable<SharedDiary> {
+    return this.http.get<SharedDiary>(`${BASE}/shared-diaries/${encodeURIComponent(token)}`, {
+      params: toHttpParams(query),
+    });
   }
 }
 

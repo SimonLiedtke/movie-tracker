@@ -99,6 +99,20 @@ public sealed record DiaryEntry(
     IReadOnlyList<string> Tags,
     DateTimeOffset CreatedAt);
 
+/// <summary>
+/// The share link of the signed-in user's diary. <paramref name="Token"/> is the secret of the link, so treat it
+/// like a password: whoever has it reads the whole diary. The link is <c>&lt;origin&gt;/shared/diary/&lt;token&gt;</c>.
+/// </summary>
+/// <param name="IsEnabled">Whether the link works. While false, the diary is private and the link reads as unknown.</param>
+/// <param name="UpdatedAt">When the share was last turned on or off, or given a new token.</param>
+public sealed record DiaryShare(string Token, bool IsEnabled, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+
+public sealed record DiaryShareRequest(bool IsEnabled);
+
+/// <summary>A diary somebody shared by link, as a visitor of the link sees it.</summary>
+/// <param name="OwnerName">The display name of the diary's owner.</param>
+public sealed record SharedDiary(string OwnerName, PagedResponse<DiaryEntry> Entries);
+
 public sealed record DiaryEntryRequest(
     Guid MovieId,
     DateOnly WatchedOn,
@@ -150,6 +164,9 @@ public enum ActivityType
     [JsonStringEnumMemberName("diaryEntryAdded")] DiaryEntryAdded,
     [JsonStringEnumMemberName("diaryEntryUpdated")] DiaryEntryUpdated,
     [JsonStringEnumMemberName("diaryEntryDeleted")] DiaryEntryDeleted,
+    [JsonStringEnumMemberName("diaryShareEnabled")] DiaryShareEnabled,
+    [JsonStringEnumMemberName("diaryShareDisabled")] DiaryShareDisabled,
+    [JsonStringEnumMemberName("diaryShareLinkReplaced")] DiaryShareLinkReplaced,
     [JsonStringEnumMemberName("watchlistItemAdded")] WatchlistItemAdded,
     [JsonStringEnumMemberName("watchlistNoteChanged")] WatchlistNoteChanged,
     [JsonStringEnumMemberName("watchlistTagsChanged")] WatchlistTagsChanged,

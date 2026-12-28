@@ -6,6 +6,16 @@ public enum ActivityType
     DiaryEntryAdded,
     DiaryEntryUpdated,
     DiaryEntryDeleted,
+
+    /// <summary>The diary was shared by link: the share was turned on, or created by turning it on.</summary>
+    DiaryShareEnabled,
+
+    /// <summary>Sharing the diary was turned off. The link keeps its token, so it works again when it is turned on.</summary>
+    DiaryShareDisabled,
+
+    /// <summary>The share link got a new token, so every link handed out so far stopped working.</summary>
+    DiaryShareLinkReplaced,
+
     WatchlistItemAdded,
     WatchlistNoteChanged,
     WatchlistTagsChanged,
