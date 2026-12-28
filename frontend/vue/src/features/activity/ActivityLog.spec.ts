@@ -116,9 +116,9 @@ describe('ActivityLog', () => {
     const { page } = await openWith(SHARES);
 
     expect(rows(page).map((row) => row.findAll('td')[1].text().trim())).toEqual([
-    'Replaced the diary share link',
-    'Stopped sharing the diary',
-    'Shared the diary by link',
+      'Replaced the diary share link',
+      'Stopped sharing the diary',
+      'Shared the diary by link',
     ]);
     expect(rows(page).every((row) => !row.find('a').exists())).toBe(true);
   });
