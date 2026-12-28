@@ -39,6 +39,7 @@ export const diaryListProps = (route: RouteLocationNormalized) => ({
   tagMatch: queryString(route.query['tagMatch']),
   ratingFrom: queryString(route.query['ratingFrom']),
   ratingTo: queryString(route.query['ratingTo']),
+  missing: queryString(route.query['missing']),
   page: queryString(route.query['page']),
 });
 

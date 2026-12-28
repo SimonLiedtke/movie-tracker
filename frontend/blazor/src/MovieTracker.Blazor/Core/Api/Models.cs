@@ -134,7 +134,8 @@ public sealed record DiaryQuery(
     int? RatingTo = null,
     int? Page = null,
     int? PageSize = null,
-    TagMatch? TagMatch = null);
+    TagMatch? TagMatch = null,
+    string? Missing = null);
 
 /// <param name="Tags">Normalized by the server: lower case, alphabetical.</param>
 /// <param name="Genres">The movie's genres, alphabetically.</param>

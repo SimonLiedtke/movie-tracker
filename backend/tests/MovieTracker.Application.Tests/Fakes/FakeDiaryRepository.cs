@@ -25,6 +25,7 @@ public sealed class FakeDiaryRepository(FakeMovieRepository movies) : IDiaryRepo
                 || (filter.TagMatch == TagMatch.All ? filter.Tags.All(entry.Tags.Contains) : entry.Tags.Any(filter.Tags.Contains)))
             .Where(entry => filter.RatingFrom is null || entry.Rating?.HalfStars >= filter.RatingFrom.Value.HalfStars)
             .Where(entry => filter.RatingTo is null || entry.Rating?.HalfStars <= filter.RatingTo.Value.HalfStars)
+            .Where(entry => Misses(entry, filter.Missing))
             .ToList();
         var items = matching.Skip((page - 1) * pageSize).Take(pageSize).Select(ToView).ToList();
         return Task.FromResult(new PagedResult<DiaryEntryView>(items, page, pageSize, matching.Count));
@@ -50,6 +51,24 @@ public sealed class FakeDiaryRepository(FakeMovieRepository movies) : IDiaryRepo
     public void Add(DiaryEntry entry) => Entries.Add(entry);
 
     public void Remove(DiaryEntry entry) => Entries.Remove(entry);
+
+    /// <summary>Whether the entry's movie is missing what the filter asks for. True if it asks for nothing.</summary>
+    private bool Misses(DiaryEntry entry, MissingMovieData? missing)
+    {
+        if (missing is not { } what)
+        {
+            return true;
+        }
+
+        var movie = movies.Movies.Single(candidate => candidate.Id == entry.MovieId);
+        return what switch
+        {
+            MissingMovieData.ReleaseDate => movie.ReleaseDate is null,
+            MissingMovieData.Runtime => movie.RuntimeMinutes is null,
+            MissingMovieData.Genre => movie.Genres.Count == 0,
+            _ => true,
+        };
+    }
 
     private DiaryEntry? Own(Guid userId, Guid entryId) =>
         Entries.FirstOrDefault(entry => entry.UserId == userId && entry.Id == entryId);

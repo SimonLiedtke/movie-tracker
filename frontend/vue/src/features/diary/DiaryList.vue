@@ -3,7 +3,13 @@ import { computed, onWatcherCleanup, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useApi } from '../../core/api/api';
 import { toApiError, type ApiError } from '../../core/api/api-error';
-import type { DiaryEntry, DiaryQuery, PagedResponse, TagMatch } from '../../core/api/models';
+import type {
+  DiaryEntry,
+  DiaryQuery,
+  MissingMovieData,
+  PagedResponse,
+  TagMatch,
+} from '../../core/api/models';
 import { formatDate, formatDay, formatMonth, monthOf, yearOf } from '../../shared/dates';
 import ErrorNotification from '../../shared/ErrorNotification.vue';
 import Pagination from '../../shared/Pagination.vue';
@@ -23,6 +29,18 @@ interface MonthGroup {
   entries: DiaryEntry[];
 }
 
+/** What the filter offers, and the only values the API accepts. */
+const MISSING_OPTIONS = [
+  { value: 'releaseDate', label: 'Release date' },
+  { value: 'runtime', label: 'Runtime' },
+  { value: 'genre', label: 'Genre' },
+] as const satisfies readonly { value: MissingMovieData; label: string }[];
+
+/** Anything else in the URL is dropped: the API answers 400 for a value it does not know. */
+function parseMissing(value: string | undefined): MissingMovieData | undefined {
+  return MISSING_OPTIONS.find((option) => option.value === value)?.value;
+}
+
 /** The filters, from the route's query parameters. */
 const props = defineProps<{
   from?: string;
@@ -31,6 +49,7 @@ const props = defineProps<{
   tagMatch?: string;
   ratingFrom?: string;
   ratingTo?: string;
+  missing?: string;
   page?: string;
 }>();
 
@@ -45,6 +64,7 @@ const query = computed<DiaryQuery>(() => ({
   tagMatch: props.tagMatch === 'all' ? 'all' : undefined,
   ratingFrom: Number(props.ratingFrom) || undefined,
   ratingTo: Number(props.ratingTo) || undefined,
+  missing: parseMissing(props.missing),
   page: Number(props.page) || 1,
   pageSize: PAGE_SIZE,
 }));
@@ -120,14 +140,15 @@ const hasFilter = computed(
       query.value.to ||
       query.value.tag ||
       query.value.ratingFrom ||
-      query.value.ratingTo
+      query.value.ratingTo ||
+      query.value.missing
     ),
 );
 
 // Every load goes through this watcher, so that a newer one always cancels an older one.
 watch([query, reloads], load, { immediate: true });
 
-function onFilter(key: 'from' | 'to' | 'ratingFrom' | 'ratingTo', value: string): void {
+function onFilter(key: 'from' | 'to' | 'ratingFrom' | 'ratingTo' | 'missing', value: string): void {
   router.push({
     query: mergeQuery(router.currentRoute.value.query, {
       [key]: value || undefined,
@@ -262,6 +283,25 @@ async function deleteEntry(entry: DiaryEntry): Promise<void> {
                   :value="option.value"
                   :disabled="!!query.ratingFrom && option.value < query.ratingFrom"
                 >
+                  {{ option.label }}
+                </option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="column is-half-mobile is-2-tablet">
+        <div class="field">
+          <label class="label" for="missing">Movie is missing</label>
+          <div class="control">
+            <div class="select is-fullwidth">
+              <select
+                id="missing"
+                :value="query.missing ?? ''"
+                @change="onFilter('missing', ($event.target as HTMLSelectElement).value)"
+              >
+                <option value="">Nothing</option>
+                <option v-for="option in MISSING_OPTIONS" :key="option.value" :value="option.value">
                   {{ option.label }}
                 </option>
               </select>

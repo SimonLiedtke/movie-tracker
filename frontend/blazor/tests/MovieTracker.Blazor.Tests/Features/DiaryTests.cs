@@ -140,6 +140,50 @@ public class DiaryListTests : AppTest
     }
 
     [Fact]
+    public async Task The_filter_offers_everything_a_movie_can_be_missing()
+    {
+        var app = await OpenAsync("/diary");
+
+        Assert.Equal(
+            ["Nothing", "Release date", "Runtime", "Genre"],
+            app.FindAll("#missing option").Select(option => option.TextContent.Trim()));
+    }
+
+    [Theory]
+    [InlineData("releaseDate")]
+    [InlineData("runtime")]
+    [InlineData("genre")]
+    public async Task The_request_asks_for_what_a_movie_does_not_say(string value)
+    {
+        var app = await OpenAsync($"/diary?missing={value}");
+
+        Assert.Equal(
+            $"?missing={value}&page=1&pageSize=25",
+            Backend.Last(HttpMethod.Get, "/api/diary-entries").Query);
+        Assert.Equal(value, app.Find("#missing").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task A_missing_filter_the_API_does_not_know_is_dropped()
+    {
+        // The API answers 400 for an unknown value, so a typo in a hand-written URL must not be passed on.
+        var app = await OpenAsync("/diary?missing=poster");
+
+        Assert.Equal("?page=1&pageSize=25", Backend.Last(HttpMethod.Get, "/api/diary-entries").Query);
+        Assert.Equal(string.Empty, app.Find("#missing").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task Picking_what_a_movie_does_not_say_filters_from_the_first_page()
+    {
+        var app = await OpenAsync("/diary?page=2");
+
+        app.Find("#missing").Change("genre");
+
+        Assert.Equal("/diary?missing=genre", CurrentUrl);
+    }
+
+    [Fact]
     public async Task The_rating_range_cannot_be_reversed()
     {
         var app = await OpenAsync("/diary?ratingFrom=4&ratingTo=8");

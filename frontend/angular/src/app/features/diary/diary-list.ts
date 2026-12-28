@@ -4,7 +4,13 @@ import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, startWith, switchMap, tap } from 'rxjs';
 import { DiaryApi } from '../../core/api/api';
 import { ApiError, toApiError } from '../../core/api/api-error';
-import { DiaryEntry, DiaryQuery, PagedResponse, TagMatch } from '../../core/api/models';
+import {
+  DiaryEntry,
+  DiaryQuery,
+  MissingMovieData,
+  PagedResponse,
+  TagMatch,
+} from '../../core/api/models';
 import { formatDate, formatDay, formatMonth, yearOf } from '../../shared/dates';
 import { ErrorNotification } from '../../shared/error-notification';
 import { Pagination } from '../../shared/pagination';
@@ -12,6 +18,18 @@ import { RATING_OPTIONS, Rating } from '../../shared/rating';
 import { TagFilter, Tags, filterTags } from '../../shared/tags';
 
 const PAGE_SIZE = 25;
+
+/** What the filter offers, and the only values the API accepts. */
+const MISSING_OPTIONS = [
+  { value: 'releaseDate', label: 'Release date' },
+  { value: 'runtime', label: 'Runtime' },
+  { value: 'genre', label: 'Genre' },
+] as const satisfies readonly { value: MissingMovieData; label: string }[];
+
+/** Anything else in the URL is dropped: the API answers 400 for a value it does not know. */
+function parseMissing(value: string | null): MissingMovieData | undefined {
+  return MISSING_OPTIONS.find((option) => option.value === value)?.value;
+}
 
 function parseQuery(params: ParamMap): DiaryQuery {
   return {
@@ -22,6 +40,7 @@ function parseQuery(params: ParamMap): DiaryQuery {
     tagMatch: params.get('tagMatch') === 'all' ? 'all' : undefined,
     ratingFrom: Number(params.get('ratingFrom')) || undefined,
     ratingTo: Number(params.get('ratingTo')) || undefined,
+    missing: parseMissing(params.get('missing')),
     page: Number(params.get('page')) || 1,
     pageSize: PAGE_SIZE,
   };
@@ -45,6 +64,7 @@ export class DiaryList {
   private readonly diaryApi = inject(DiaryApi);
 
   protected readonly ratingOptions = RATING_OPTIONS;
+  protected readonly missingOptions = MISSING_OPTIONS;
   protected readonly yearOf = yearOf;
   protected readonly formatDay = formatDay;
   protected readonly query = toSignal(this.route.queryParamMap.pipe(map(parseQuery)), {
@@ -112,7 +132,10 @@ export class DiaryList {
       });
   }
 
-  protected onFilter(key: 'from' | 'to' | 'ratingFrom' | 'ratingTo', value: string): void {
+  protected onFilter(
+    key: 'from' | 'to' | 'ratingFrom' | 'ratingTo' | 'missing',
+    value: string,
+  ): void {
     this.router.navigate([], {
       queryParams: { [key]: value || undefined, page: undefined },
       queryParamsHandling: 'merge',
@@ -135,8 +158,8 @@ export class DiaryList {
 
   /** Whether a filter other than the page is set. */
   protected readonly hasFilter = computed(() => {
-    const { from, to, tag, ratingFrom, ratingTo } = this.query();
-    return !!(from || to || tag || ratingFrom || ratingTo);
+    const { from, to, tag, ratingFrom, ratingTo, missing } = this.query();
+    return !!(from || to || tag || ratingFrom || ratingTo || missing);
   });
 
   protected clearFilters(): void {

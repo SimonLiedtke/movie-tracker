@@ -108,6 +108,7 @@ public sealed class DiaryApi(ApiClient client)
                 ("tagMatch", query.Tag is { Count: > 0 } && query.TagMatch == TagMatch.All ? "all" : null),
                 ("ratingFrom", query.RatingFrom),
                 ("ratingTo", query.RatingTo),
+                ("missing", query.Missing),
                 ("page", query.Page),
                 ("pageSize", query.PageSize)),
             ApiJson.Default.PagedResponseDiaryEntry);

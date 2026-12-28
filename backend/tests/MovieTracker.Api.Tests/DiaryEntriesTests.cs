@@ -198,6 +198,52 @@ public sealed class DiaryEntriesTests(ApiFactory factory) : ApiTestBase(factory)
         Assert.Equal(expected.Length, result.TotalCount);
     }
 
+    [Theory]
+    [InlineData("missing=releaseDate", new[] { "No date" })]
+    [InlineData("missing=runtime", new[] { "No runtime" })]
+    [InlineData("missing=genre", new[] { "No genre" })]
+    [InlineData("", new[] { "No genre", "No runtime", "No date", "Alien" })]
+    public async Task List_filters_by_what_a_movie_does_not_say(string query, string[] expected)
+    {
+        // Which movies are left out of a part of the statistics, and so can be completed.
+        var complete = await CreateMovieAsync("Alien");
+        var noDate = await CreateMovieAsync("No date", releaseDate: null);
+        var noRuntime = await CreateMovieAsync("No runtime", releaseDate: "1990-01-01", runtimeMinutes: null);
+        var noGenre = await CreateMovieAsync("No genre", releaseDate: "1991-01-01", genreIds: []);
+        await CreateDiaryEntryAsync(complete.Id, watchedOn: "2026-10-01");
+        await CreateDiaryEntryAsync(noDate.Id, watchedOn: "2026-10-02");
+        await CreateDiaryEntryAsync(noRuntime.Id, watchedOn: "2026-10-03");
+        await CreateDiaryEntryAsync(noGenre.Id, watchedOn: "2026-10-04");
+
+        var result = await GetAsync<PagedResponse<DiaryEntryResponse>>($"/api/diary-entries?{query}");
+
+        Assert.Equal(expected, result.Items.Select(entry => entry.Movie.Title));
+        Assert.Equal(expected.Length, result.TotalCount);
+    }
+
+    [Fact]
+    public async Task The_missing_filter_combines_with_the_other_filters()
+    {
+        var noDate = await CreateMovieAsync("No date", releaseDate: null);
+        await CreateDiaryEntryAsync(noDate.Id, watchedOn: "2026-10-02", tags: ["cinema"]);
+        await CreateDiaryEntryAsync(noDate.Id, watchedOn: "2026-10-03");
+
+        var result = await GetAsync<PagedResponse<DiaryEntryResponse>>(
+            "/api/diary-entries?missing=releaseDate&tag=cinema");
+
+        var entry = Assert.Single(result.Items);
+        Assert.Equal(new DateOnly(2026, 10, 2), entry.WatchedOn);
+    }
+
+    [Fact]
+    public async Task List_rejects_something_a_movie_cannot_be_missing()
+    {
+        var response = await Client.GetAsync("/api/diary-entries?missing=poster", Ct);
+
+        var problem = await ReadValidationProblemAsync(response);
+        Assert.Contains("missing", problem.Errors.Keys);
+    }
+
     [Fact]
     public async Task List_rejects_a_rating_range_that_ends_before_it_starts()
     {

@@ -48,6 +48,14 @@ internal sealed class DiaryRepository(MovieTrackerDbContext db) : IDiaryReposito
             entries = entries.Where(entry => ratings.Contains(entry.Rating!.Value));
         }
 
+        entries = filter.Missing switch
+        {
+            MissingMovieData.ReleaseDate => entries.Where(entry => entry.Movie.ReleaseDate == null),
+            MissingMovieData.Runtime => entries.Where(entry => entry.Movie.RuntimeMinutes == null),
+            MissingMovieData.Genre => entries.Where(entry => !entry.Movie.Genres.Any()),
+            _ => entries,
+        };
+
         var totalCount = await entries.CountAsync(cancellationToken);
         var rows = await entries
             .OrderByNewest()

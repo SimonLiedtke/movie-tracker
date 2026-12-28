@@ -90,6 +90,27 @@
         </div>
       </div>
     </div>
+    <div class="column is-half-mobile is-2-tablet">
+      <div class="field">
+        <label class="label" for="missing">Movie is missing</label>
+        <div class="control">
+          <div class="select is-fullwidth">
+            <select
+              id="missing"
+              [value]="query().missing ?? ''"
+              (change)="onFilter('missing', $any($event.target).value)"
+            >
+              <option value="">Nothing</option>
+              @for (option of missingOptions; track option.value) {
+                <option [value]="option.value" [selected]="option.value === query().missing">
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
     @if (hasFilter()) {
       <div class="column is-narrow">
         <button class="button is-light" (click)="clearFilters()">Clear</button>
@@ -170,7 +191,7 @@
   } @else {
     <div class="notification">
       No diary entries
-      @if (query().tag || query().ratingFrom || query().ratingTo) {
+      @if (query().tag || query().ratingFrom || query().ratingTo || query().missing) {
         for this filter.
       } @else if (query().from || query().to) {
         in this period.
