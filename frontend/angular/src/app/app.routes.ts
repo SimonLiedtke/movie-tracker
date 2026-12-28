@@ -49,6 +49,11 @@ const protectedRoutes: Routes = [
     loadComponent: () => import('./features/watchlist/watchlist').then((m) => m.Watchlist),
   },
   {
+    path: 'statistics',
+    title: 'Statistics · Movie Tracker',
+    loadComponent: () => import('./features/statistics/statistics').then((m) => m.Statistics),
+  },
+  {
     path: 'activity',
     title: 'Activity log · Movie Tracker',
     loadComponent: () => import('./features/activity/activity-log').then((m) => m.ActivityLog),

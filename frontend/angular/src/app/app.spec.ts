@@ -29,6 +29,7 @@ describe('App', () => {
       'My movies',
       'Diary',
       'Watchlist',
+      'Statistics',
       'Activity',
       'Import',
     ]);
