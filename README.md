@@ -177,6 +177,10 @@ changed through it.
 - Posters of manually added movies are served from this app and are otherwise readable by their owner only, so a
   shared entry points at `/api/shared-diaries/{token}/movies/{movieId}/poster` instead. That URL only serves
   movies the shared diary has an entry about: the token opens the diary, not the owner's whole collection.
+- In the frontends, **Share** on the diary page opens `/diary/share`, which creates the link, copies it, turns
+  sharing off and on again, and replaces the link with **New link**. A visitor opens `/shared/diary/<token>`,
+  which besides the sign-in page is the only page that needs no session; it shows the viewings with their
+  posters and has nothing to click into the owner's account.
 - The API is `GET`/`PUT /api/diary-share` and `POST /api/diary-share/token` for the owner, and
   `GET /api/shared-diaries/{token}` for a visitor, see `api/openapi.yaml`. The share is one row of
   `diary_shares` and is deleted with its user.
