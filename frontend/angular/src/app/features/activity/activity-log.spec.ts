@@ -38,6 +38,12 @@ const IMPORT = entry({
   detail: 'Diary: 12 imported, 3 skipped · Watchlist: 5 imported, 0 skipped',
 });
 
+const SHARES = [
+  entry({ id: 'a6', type: 'diaryShareLinkReplaced', occurredAt: '2026-11-08T11:00:00Z' }),
+  entry({ id: 'a5', type: 'diaryShareDisabled', occurredAt: '2026-11-08T10:00:00Z' }),
+  entry({ id: 'a4', type: 'diaryShareEnabled', occurredAt: '2026-11-08T09:00:00Z' }),
+];
+
 const paged = (
   items: ActivityLogEntry[],
   { page = 1, totalCount = items.length }: { page?: number; totalCount?: number } = {},
@@ -99,6 +105,17 @@ describe('ActivityLog', () => {
     expect(rows()[2].querySelector('a')).toBeNull();
     expect(rows()[2].textContent).toContain('Deleted a movie');
     expect(rows()[2].textContent).toContain('Home Video');
+  });
+
+  it('names every way of sharing the diary, none of which is about a movie', async () => {
+    await open('/activity', '/api/activity-log?page=1&pageSize=50', paged(SHARES));
+
+    expect(rows().map((row) => row.querySelectorAll('td')[1].textContent!.trim())).toEqual([
+      'Replaced the diary share link',
+      'Stopped sharing the diary',
+      'Shared the diary by link',
+    ]);
+    expect(rows().flatMap((row) => Array.from(row.querySelectorAll('a')))).toEqual([]);
   });
 
   it('shows an action that is not about a movie without one', async () => {
