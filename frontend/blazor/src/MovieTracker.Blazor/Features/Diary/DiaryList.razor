@@ -67,6 +67,22 @@
                 </div>
             </div>
         </div>
+        <div class="column is-half-mobile is-2-tablet">
+            <div class="field">
+                <label class="label" for="missing">Movie is missing</label>
+                <div class="control">
+                    <div class="select is-fullwidth">
+                        <select id="missing" value="@(query.Missing ?? "")" @onchange="OnMissing">
+                            <option value="">Nothing</option>
+                            @foreach (var option in MissingFilter.Options)
+                            {
+                                <option value="@option.Value">@option.Label</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
         @if (HasFilter)
         {
             <div class="column is-narrow">
@@ -190,6 +206,8 @@ else if (loading)
 
     [SupplyParameterFromQuery(Name = "tagMatch")] public string? TagMatchText { get; set; }
 
+    [SupplyParameterFromQuery(Name = "missing")] public string? Missing { get; set; }
+
     [SupplyParameterFromQuery(Name = "page")] public string? PageText { get; set; }
 
     private DiaryQuery query = new();
@@ -211,7 +229,7 @@ else if (loading)
     /// <summary>Whether a filter other than the page is set.</summary>
     private bool HasFilter =>
         query.From is not null || query.To is not null || query.Tag is not null
-        || query.RatingFrom is not null || query.RatingTo is not null;
+        || query.RatingFrom is not null || query.RatingTo is not null || query.Missing is not null;
 
     protected override void OnInitialized() => _ = LoadKnownTagsAsync();
 
@@ -237,6 +255,7 @@ else if (loading)
             TagMatch: TagMatchText == "all" ? TagMatch.All : null,
             RatingFrom: Parse.Number(RatingFrom),
             RatingTo: Parse.Number(RatingTo),
+            Missing: MissingFilter.Parse(Missing),
             Page: Parse.Page(PageText),
             PageSize: PageSize);
 
@@ -321,6 +340,8 @@ else if (loading)
     private void OnRatingFrom(ChangeEventArgs args) => OnFilter("ratingFrom", args.Value?.ToString());
 
     private void OnRatingTo(ChangeEventArgs args) => OnFilter("ratingTo", args.Value?.ToString());
+
+    private void OnMissing(ChangeEventArgs args) => OnFilter("missing", args.Value?.ToString());
 
     private void OnTags(IReadOnlyList<string> tags) => Navigation.NavigateWith(("tag", tags), ("page", null));
 

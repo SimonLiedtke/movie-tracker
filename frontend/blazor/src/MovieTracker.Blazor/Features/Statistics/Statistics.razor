@@ -127,7 +127,7 @@
             @if (data.ViewingsWithoutGenre > 0)
             {
                 <p class="has-text-grey" data-test="without-genre">
-                    @data.ViewingsWithoutGenre viewings of movies without a genre.
+                    <a href="/diary?missing=genre">@data.ViewingsWithoutGenre viewings of movies without a genre</a>.
                 </p>
             }
             else if (data.Genres.Count == 0)
@@ -153,7 +153,7 @@
             @if (data.ViewingsWithoutReleaseDate > 0)
             {
                 <p class="has-text-grey" data-test="without-release-date">
-                    @data.ViewingsWithoutReleaseDate viewings of movies that do not say when they came out.
+                    <a href="/diary?missing=releaseDate">@data.ViewingsWithoutReleaseDate viewings of movies that do not say when they came out</a>.
                 </p>
             }
             else if (data.Decades.Count == 0)
@@ -180,7 +180,7 @@
             {
                 <p class="has-text-grey" data-test="without-runtime">
                     Over @data.Totals.ViewingsWithKnownRuntime of @data.Totals.Viewings viewings;
-                    the others do not say how long they are.
+                    <a href="/diary?missing=runtime">the others do not say how long they are</a>.
                 </p>
             }
         </div>

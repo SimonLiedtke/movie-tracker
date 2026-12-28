@@ -158,6 +158,22 @@ public class StatisticsTests : AppTest
     }
 
     [Fact]
+    public async Task Each_footnote_links_to_the_diary_entries_it_leaves_out()
+    {
+        // "1 viewings of movies that do not say when they came out" should answer *which*.
+        var app = await OpenAsync(
+            Statistics(Totals(viewingsWithKnownRuntime: 8), withoutReleaseDate: 2, withoutGenre: 3));
+
+        Assert.Equal("/diary?missing=genre", Find(app, "without-genre").QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal(
+            "/diary?missing=releaseDate",
+            Find(app, "without-release-date").QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal(
+            "/diary?missing=runtime",
+            Find(app, "without-runtime").QuerySelector("a")!.GetAttribute("href"));
+    }
+
+    [Fact]
     public async Task Invites_the_user_to_log_something_when_the_diary_is_empty()
     {
         var app = await OpenAsync(new StatisticsData(
