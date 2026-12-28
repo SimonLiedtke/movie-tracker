@@ -239,6 +239,50 @@ describe('DiaryList', () => {
     });
   });
 
+  describe('what a movie does not say', () => {
+    it('offers everything a movie can be missing', async () => {
+      const { page } = await openWith(ENTRIES);
+
+      expect(page.findAll('#missing option').map((option) => option.text())).toEqual([
+        'Nothing',
+        'Release date',
+        'Runtime',
+        'Genre',
+      ]);
+    });
+
+    it.each(['releaseDate', 'runtime', 'genre'])(
+      'asks the API for %s from the URL',
+      async (value) => {
+        const { page } = await openWith(
+          ENTRIES,
+          `/diary?missing=${value}`,
+          `missing=${value}&page=1&pageSize=25`,
+        );
+
+        expect(page.get<HTMLSelectElement>('#missing').element.value).toBe(value);
+      },
+    );
+
+    it('drops a value the API does not know instead of asking for it', async () => {
+      // The API answers 400 for an unknown value, so a typo in a hand-written URL must not be passed on.
+      const { page } = await openWith(ENTRIES, '/diary?missing=poster', 'page=1&pageSize=25');
+
+      expect(page.get<HTMLSelectElement>('#missing').element.value).toBe('');
+    });
+
+    it('filters by what is chosen, starting again at the first page', async () => {
+      const { page, router } = await openWith(ENTRIES, '/diary?page=3', 'page=3&pageSize=25');
+
+      await page.get('#missing').setValue('genre');
+      await flushPromises();
+
+      expect(router.currentRoute.value.query).toEqual({ missing: 'genre' });
+      diaryRequest('missing=genre&page=1&pageSize=25').flush(paged([ENTRIES[0]]));
+      await flushPromises();
+    });
+  });
+
   describe('rating', () => {
     it('filters by the rating range in the URL and says so when nothing matches', async () => {
       const { page } = await openWith(

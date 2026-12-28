@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { useApi } from '../../core/api/api';
 import { toApiError, type ApiError } from '../../core/api/api-error';
 import type { RuntimeViewings, Statistics } from '../../core/api/models';
@@ -160,7 +161,9 @@ onMounted(async () => {
           </progress>
         </div>
         <p v-if="statistics.viewingsWithoutGenre" class="has-text-grey" data-test="without-genre">
-          {{ statistics.viewingsWithoutGenre }} viewings of movies without a genre.
+          <RouterLink :to="{ path: '/diary', query: { missing: 'genre' } }"
+            >{{ statistics.viewingsWithoutGenre }} viewings of movies without a genre</RouterLink
+          >.
         </p>
         <p v-else-if="statistics.genres.length === 0" class="has-text-grey">Nothing to show yet.</p>
       </div>
@@ -185,8 +188,10 @@ onMounted(async () => {
           class="has-text-grey"
           data-test="without-release-date"
         >
-          {{ statistics.viewingsWithoutReleaseDate }} viewings of movies that do not say when they
-          came out.
+          <RouterLink :to="{ path: '/diary', query: { missing: 'releaseDate' } }"
+            >{{ statistics.viewingsWithoutReleaseDate }} viewings of movies that do not say when
+            they came out</RouterLink
+          >.
         </p>
         <p v-else-if="statistics.decades.length === 0" class="has-text-grey">
           Nothing to show yet.
@@ -214,7 +219,10 @@ onMounted(async () => {
           data-test="without-runtime"
         >
           Over {{ statistics.totals.viewingsWithKnownRuntime }} of
-          {{ statistics.totals.viewings }} viewings; the others do not say how long they are.
+          {{ statistics.totals.viewings }} viewings;
+          <RouterLink :to="{ path: '/diary', query: { missing: 'runtime' } }"
+            >the others do not say how long they are</RouterLink
+          >.
         </p>
       </div>
 
