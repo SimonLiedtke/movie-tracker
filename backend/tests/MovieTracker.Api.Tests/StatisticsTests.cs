@@ -221,7 +221,10 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
     {
         var movie = await CreateMovieAsync();
         await LogAsync(movie.Id, "2026-10-31", rating: 2);
-        await Bob.PostAsJsonAsync("/api/diary-entries", new { movieId = movie.Id, watchedOn = "2026-10-31", rating = 10 }, Ct);
+        // Bob needs a movie of his own: a manually added movie is only visible to the user who added it.
+        var bobsMovie = await CreateMovieAsync("Heat", releaseDate: "1995-12-15", client: Bob);
+        await Bob.PostAsJsonAsync(
+            "/api/diary-entries", new { movieId = bobsMovie.Id, watchedOn = "2026-10-31", rating = 10 }, Ct);
 
         var mine = await GetAsync();
         var bobs = await ReadAsync<StatisticsResponse>(await Bob.GetAsync("/api/statistics", Ct), HttpStatusCode.OK);
