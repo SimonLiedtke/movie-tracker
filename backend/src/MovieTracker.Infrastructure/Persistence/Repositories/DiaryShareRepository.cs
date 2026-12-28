@@ -18,7 +18,7 @@ internal sealed class DiaryShareRepository(MovieTrackerDbContext db) : IDiarySha
                 db.Users,
                 share => share.UserId,
                 user => user.Id,
-                (_, user) => new SharedDiaryOwner(user.Id, user.Name))
+                (share, user) => new SharedDiaryOwner(user.Id, user.Name, share.Token))
             .SingleOrDefaultAsync(cancellationToken);
 
     public void Add(DiaryShare share) => db.DiaryShares.Add(share);

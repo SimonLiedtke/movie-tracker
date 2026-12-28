@@ -423,6 +423,113 @@ paths:
         '204': { description: Deleted }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/diary-share:
+    get:
+      tags: [Diary]
+      operationId: getDiaryShare
+      summary: Get the share of the user's diary
+      description: |
+        The share link of the signed-in user's diary. 404 while they have never shared their diary; the frontends
+        then offer to create one. `token` is the secret of the link and is only ever sent to its owner: the
+        frontends build the link as `<origin>/shared/diary/<token>`.
+      responses:
+        '200':
+          description: The share
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiaryShare' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Diary]
+      operationId: setDiaryShare
+      summary: Turn the share of the user's diary on or off
+      description: |
+        Creates the share with a fresh token the first time. Turning it off keeps the token, so turning it on again
+        hands out the same link; `POST /api/diary-share/token` is what retires a link that got out.
+        While the share is off, its link answers like an unknown one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DiaryShareInput' }
+      responses:
+        '200':
+          description: The share
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiaryShare' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /api/diary-share/token:
+    post:
+      tags: [Diary]
+      operationId: regenerateDiaryShareToken
+      summary: Put a new token in the share link
+      description: |
+        Every link handed out so far stops working and a new one takes its place; for a link that reached someone
+        it should not have. Whether the share is on or off does not change, and the share is created (enabled) if
+        the user never shared before.
+      responses:
+        '200':
+          description: The share, with its new token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiaryShare' }
+
+  /api/shared-diaries/{token}:
+    parameters:
+      - $ref: '#/components/parameters/ShareToken'
+    get:
+      tags: [Diary]
+      operationId: getSharedDiary
+      summary: Read a diary that was shared by link
+      # No session: whoever has the link may read that diary, and nothing else.
+      security: []
+      description: |
+        A page of the diary the link shares, newest viewing first. The whole diary is shared, so there is nothing
+        to filter by. A token that belongs to no share, or to a share that is turned off, answers with 404: a link
+        that was turned off cannot be told from one that never existed.
+
+        Entries look like those of `GET /api/diary-entries`, except that the `posterUrl` of a movie with an
+        uploaded poster points at `/api/shared-diaries/{token}/movies/{movieId}/poster`, which a visitor may read.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: The shared diary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SharedDiary' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/shared-diaries/{token}/movies/{movieId}/poster:
+    parameters:
+      - $ref: '#/components/parameters/ShareToken'
+      - $ref: '#/components/parameters/MovieId'
+    get:
+      tags: [Diary, Movies]
+      operationId: getSharedDiaryMoviePoster
+      summary: Get the uploaded poster image of a movie in a shared diary
+      security: []
+      description: |
+        The same image as `GET /api/movies/{movieId}/poster`, which only its owner may read, for a visitor of the
+        share link. 404 unless the shared diary has an entry about this movie, so the link opens that diary and
+        not the owner's whole collection.
+      responses:
+        '200':
+          description: The image
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+        '304': { description: The image has not changed since the request's `If-None-Match` ETag. }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /api/watchlist:
     get:
       tags: [Watchlist]
@@ -659,6 +766,15 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ShareToken:
+      name: token
+      in: path
+      required: true
+      description: |
+        The secret of a share link, 32 characters of Crockford's base32 alphabet (the digits and the letters
+        without I, L, O and U). Case does not matter, hyphens may group it, and I, L and O are read as 1, 1 and 0,
+        so a link survives being typed again.
+      schema: { type: string }
     TagFilter:
       name: tag
       in: query
@@ -876,6 +992,42 @@ components:
         isRewatch: { type: boolean, default: false }
         liked: { type: boolean, default: false }
         tags: { $ref: '#/components/schemas/TagsInput' }
+
+    DiaryShare:
+      type: object
+      description: The share of the signed-in user's diary. Only its owner ever receives it.
+      required: [token, isEnabled, createdAt, updatedAt]
+      properties:
+        token:
+          type: string
+          description: |
+            The secret of the link; treat it like a password, not like an ID. The frontends build the link as
+            `<origin>/shared/diary/<token>`.
+        isEnabled:
+          type: boolean
+          description: Whether the link currently works. While false, the diary is private and the link reads as unknown.
+        createdAt: { type: string, format: date-time }
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the share was last turned on or off, or given a new token.
+
+    DiaryShareInput:
+      type: object
+      additionalProperties: false
+      required: [isEnabled]
+      properties:
+        isEnabled: { type: boolean }
+
+    SharedDiary:
+      type: object
+      description: A shared diary as a visitor of the link sees it.
+      required: [ownerName, entries]
+      properties:
+        ownerName:
+          type: string
+          description: The display name of the diary's owner. A share never gives away their email address.
+        entries: { $ref: '#/components/schemas/DiaryEntryPage' }
 
     WatchlistItem:
       type: object

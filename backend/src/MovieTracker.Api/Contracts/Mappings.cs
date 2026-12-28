@@ -49,6 +49,27 @@ internal static class Mappings
         entry.Tags,
         entry.CreatedAt);
 
+    public static DiaryShareResponse ToResponse(this DiaryShareView share) => new(
+        share.Token, share.IsEnabled, share.CreatedAt, share.UpdatedAt);
+
+    /// <summary>
+    /// A diary entry for a visitor of a share link. They have no session, so the URL of an uploaded poster (which
+    /// only its owner may read) is replaced by the one the share serves the same image at.
+    /// </summary>
+    public static DiaryEntryResponse ToSharedResponse(this DiaryEntryView entry, string token)
+    {
+        var response = entry.ToResponse();
+        if (entry.Movie.PosterUrl?.StartsWith(MoviePosterUrl.PathPrefix, StringComparison.Ordinal) != true)
+        {
+            return response;
+        }
+
+        return response with
+        {
+            Movie = response.Movie with { PosterUrl = MoviePosterUrl.ForSharedDiary(token, entry.Movie.Id) },
+        };
+    }
+
     public static WatchlistItemResponse ToResponse(this WatchlistItemView item) => new(
         item.Movie.ToResponse(),
         item.AddedAt,

@@ -153,6 +153,34 @@ the same tag is not added again under a slightly different name.
   `text[]` column of `diary_entries` and `watchlist_items`.
 - The Letterboxd import does not read Letterboxd's tags.
 
+## Sharing a diary
+
+A user can share their whole diary by link. Whoever opens the link reads that diary without signing in,
+and nothing else of the owner: not their watchlist, their movies or their activity log, and nothing can be
+changed through it.
+
+- The link is `<origin>/shared/diary/<token>`. Its token is the only thing that protects the diary, so it is
+  160 bits from the cryptographic random number generator, written in
+  [Crockford's base32](https://www.crockford.com/base32.html) alphabet: 32 characters of the digits and the
+  letters without `I`, `L`, `O` and `U`. It carries neither the owner's identity nor the time it was made.
+  Case does not matter, hyphens may group it, and `I`, `L` and `O` are read as `1`, `1` and `0`, so a link
+  survives being read aloud, written down or typed again.
+- A share does not expire. It is on or off, and turning it off keeps the token, so turning it on again hands out
+  the same link -- a link already sent to someone keeps working after a pause. A link that reached someone it
+  should not have is retired with **New link**, which puts a new token in its place and makes every link handed
+  out so far stop working.
+- While a share is off, its link answers exactly like a token that never existed, so nobody can tell from the
+  outside whether a diary was ever shared.
+- A shared diary is the whole diary, newest viewing first, with the rating, the review, the tags and the rewatch
+  and liked marks of each entry -- the same data as `GET /api/diary-entries`. It shows the owner's display name,
+  never their email address.
+- Posters of manually added movies are served from this app and are otherwise readable by their owner only, so a
+  shared entry points at `/api/shared-diaries/{token}/movies/{movieId}/poster` instead. That URL only serves
+  movies the shared diary has an entry about: the token opens the diary, not the owner's whole collection.
+- The API is `GET`/`PUT /api/diary-share` and `POST /api/diary-share/token` for the owner, and
+  `GET /api/shared-diaries/{token}` for a visitor, see `api/openapi.yaml`. The share is one row of
+  `diary_shares` and is deleted with its user.
+
 ## Signing in with Google
 
 Users sign in with their Google account. Every user has their own diary, watchlist and manually

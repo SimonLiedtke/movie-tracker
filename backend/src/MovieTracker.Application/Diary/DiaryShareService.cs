@@ -79,7 +79,7 @@ public sealed class DiaryShareService(
         var entries = await diary.ListAsync(
             owner.UserId, new DiaryFilter(From: null, To: null, MovieId: null), page, pageSize, cancellationToken);
 
-        return new SharedDiaryView(owner.Name, entries);
+        return new SharedDiaryView(owner.Token, owner.Name, entries);
     }
 
     /// <summary>

@@ -23,7 +23,7 @@ public sealed class FakeDiaryShareRepository(FakeUserRepository users) : IDiaryS
         }
 
         var owner = users.Users.Single(user => user.Id == share.UserId);
-        return Task.FromResult<SharedDiaryOwner?>(new SharedDiaryOwner(owner.Id, owner.Name));
+        return Task.FromResult<SharedDiaryOwner?>(new SharedDiaryOwner(owner.Id, owner.Name, share.Token));
     }
 
     public void Add(DiaryShare share) => Shares.Add(share);

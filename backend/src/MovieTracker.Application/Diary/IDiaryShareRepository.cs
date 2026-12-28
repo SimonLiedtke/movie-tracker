@@ -21,5 +21,8 @@ public interface IDiaryShareRepository
     void Add(DiaryShare share);
 }
 
-/// <summary>Who a shared diary belongs to. Only the name: a share never gives away the owner's email address.</summary>
-public sealed record SharedDiaryOwner(Guid UserId, string Name);
+/// <summary>
+/// Who a shared diary belongs to, and the token it was found by. Only the name: a share never gives away the
+/// owner's email address.
+/// </summary>
+public sealed record SharedDiaryOwner(Guid UserId, string Name, string Token);
