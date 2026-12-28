@@ -79,6 +79,9 @@ internal sealed class DiaryRepository(MovieTrackerDbContext db) : IDiaryReposito
             .OrderBy(tag => tag)
             .ToListAsync(cancellationToken);
 
+    public Task<bool> ContainsMovieAsync(Guid userId, Guid movieId, CancellationToken cancellationToken) =>
+        OwnEntries(userId).AnyAsync(entry => entry.MovieId == movieId, cancellationToken);
+
     public async Task<DiaryEntryView?> GetAsync(Guid userId, Guid entryId, CancellationToken cancellationToken)
     {
         var row = await OwnEntries(userId)

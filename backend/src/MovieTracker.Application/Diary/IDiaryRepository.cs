@@ -17,6 +17,9 @@ public interface IDiaryRepository
 
     Task<DiaryEntryView?> GetAsync(Guid userId, Guid entryId, CancellationToken cancellationToken);
 
+    /// <summary>Whether any of the user's entries is about this movie: what a shared diary shows of it.</summary>
+    Task<bool> ContainsMovieAsync(Guid userId, Guid movieId, CancellationToken cancellationToken);
+
     /// <summary>For changing the entry: changes are saved with <see cref="IUnitOfWork"/>.</summary>
     Task<DiaryEntry?> FindAsync(Guid userId, Guid entryId, CancellationToken cancellationToken);
 

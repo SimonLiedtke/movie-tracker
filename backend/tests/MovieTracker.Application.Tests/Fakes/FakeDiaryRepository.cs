@@ -38,6 +38,9 @@ public sealed class FakeDiaryRepository(FakeMovieRepository movies) : IDiaryRepo
         Task.FromResult<IReadOnlyList<string>>(
             Entries.Where(entry => entry.UserId == userId).SelectMany(entry => entry.Tags).Distinct().Order().ToList());
 
+    public Task<bool> ContainsMovieAsync(Guid userId, Guid movieId, CancellationToken cancellationToken) =>
+        Task.FromResult(Entries.Any(entry => entry.UserId == userId && entry.MovieId == movieId));
+
     public Task<DiaryEntryView?> GetAsync(Guid userId, Guid entryId, CancellationToken cancellationToken) =>
         Task.FromResult(Own(userId, entryId) is { } entry ? ToView(entry) : null);
 
