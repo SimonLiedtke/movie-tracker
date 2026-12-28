@@ -132,6 +132,32 @@ and deleting movies, and Letterboxd imports (one line per import). The use cases
 as the change itself. Saving something unchanged (e.g. the same note again) is not logged. The log keeps the movie's
 title, so a line about a deleted movie still reads well. Nothing is logged for actions that happened before the log was added.
 
+## Statistics
+
+The **Statistics** page of the frontend (`/statistics`, `GET /api/statistics`) is what the signed-in user's diary
+adds up to. It is about their own viewings only, and a user who logged nothing yet sees zeros rather than an
+error.
+
+- **Totals**, over the whole diary: viewings, distinct movies, rewatches, liked, reviews, hours watched, the
+  average rating, and the longest and current streak of days with a viewing. A streak counts a day once, however
+  much was watched on it, and the current one still counts yesterday, so it does not look broken every morning
+  until something is logged.
+- **Viewings per month**, over the last twelve months including the current one. Months without a viewing are
+  part of the answer, since a gap is part of the picture. The totals above are not limited to these months.
+- **How often each rating was given**, over all ten half-star steps, including the ones never given: an empty bar
+  is what makes the shape readable.
+- **Genres** of the watched movies, and **the most used tags** of the viewings, each with their own average
+  rating. A viewing counts for each genre of its movie, so the genre counts add up to more than the viewings.
+- Averages are in half stars, like every rating of the API, and are over the rated viewings only. `runtimeMinutes`
+  and `releaseDate` are optional and manually added movies often have neither, so the hours come with
+  `viewingsWithKnownRuntime`, and movies without a genre are counted in `viewingsWithoutGenre` instead of being
+  dropped from the breakdown. The page says what each number is based on rather than presenting a partial sum as
+  the whole truth.
+- The counting happens in `StatisticsService` from one row per viewing, not in SQL. A personal diary is small
+  enough that one testable place for the arithmetic is the better trade; if that ever stops being true, the
+  counting moves behind the same `IStatisticsRepository`.
+- The frontends draw the bars with CSS, so there is no charting library in any of the three.
+
 ## Tags
 
 Diary entries and watchlist items can be tagged with free text, e.g. `cinema`, `date night` or `recommended by Alice`.

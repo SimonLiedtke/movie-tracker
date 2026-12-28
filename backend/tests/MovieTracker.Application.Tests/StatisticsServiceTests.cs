@@ -1,0 +1,261 @@
+using MovieTracker.Application.Statistics;
+using MovieTracker.Application.Tests.Fakes;
+using MovieTracker.Domain.Diary;
+
+namespace MovieTracker.Application.Tests;
+
+public sealed class StatisticsServiceTests
+{
+    /// <summary>A Thursday, so that a streak over a weekend is nothing special.</summary>
+    private static readonly DateTimeOffset Now = new(2026, 11, 12, 9, 0, 0, TimeSpan.Zero);
+    private static readonly DateOnly Today = new(2026, 11, 12);
+    private static readonly Guid Alice = Guid.NewGuid();
+    private static readonly Guid Bob = Guid.NewGuid();
+
+    private readonly FakeStatisticsRepository _viewings = new();
+    private readonly StatisticsService _service;
+
+    public StatisticsServiceTests() => _service = new StatisticsService(_viewings, new TestClock(Now));
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static ViewingFact Viewing(
+        DateOnly? watchedOn = null,
+        int? rating = null,
+        bool isRewatch = false,
+        bool liked = false,
+        bool hasReview = false,
+        int? runtimeMinutes = null,
+        string[]? genres = null,
+        string[]? tags = null,
+        Guid? movieId = null) =>
+        new(
+            movieId ?? Guid.NewGuid(),
+            watchedOn ?? Today,
+            rating is { } halfStars ? new Rating(halfStars) : null,
+            isRewatch,
+            liked,
+            hasReview,
+            runtimeMinutes,
+            genres ?? [],
+            tags ?? []);
+
+    private Task<StatisticsView> GetAsync(params ViewingFact[] viewings)
+    {
+        _viewings.Add(Alice, viewings);
+        return _service.GetAsync(Alice, Ct);
+    }
+
+    [Fact]
+    public async Task An_empty_diary_is_all_zeros_and_still_has_every_bar()
+    {
+        var statistics = await GetAsync();
+
+        Assert.Equal(0, statistics.Totals.Viewings);
+        Assert.Null(statistics.Totals.AverageHalfStars);
+        Assert.Null(statistics.Totals.FirstViewingOn);
+        Assert.Null(statistics.Totals.LastViewingOn);
+        // The page draws these, so they are there even with nothing to show.
+        Assert.Equal(StatisticsService.Months, statistics.ViewingsPerMonth.Count);
+        Assert.All(statistics.ViewingsPerMonth, month => Assert.Equal(0, month.Viewings));
+        Assert.Equal(10, statistics.Ratings.Count);
+        Assert.All(statistics.Ratings, rating => Assert.Equal(0, rating.Viewings));
+        Assert.Empty(statistics.Genres);
+        Assert.Empty(statistics.Tags);
+    }
+
+    [Fact]
+    public async Task The_totals_count_the_viewings_and_what_was_marked_on_them()
+    {
+        var alien = Guid.NewGuid();
+
+        var statistics = await GetAsync(
+            Viewing(movieId: alien, liked: true, hasReview: true),
+            Viewing(movieId: alien, isRewatch: true, liked: true),
+            Viewing(watchedOn: new DateOnly(2026, 1, 2)));
+
+        var totals = statistics.Totals;
+        // The same movie twice is two viewings of one movie.
+        Assert.Equal((3, 2, 1, 2, 1), (totals.Viewings, totals.Movies, totals.Rewatches, totals.Liked, totals.Reviews));
+        Assert.Equal(new DateOnly(2026, 1, 2), totals.FirstViewingOn);
+        Assert.Equal(Today, totals.LastViewingOn);
+    }
+
+    [Fact]
+    public async Task The_runtime_is_added_up_over_the_movies_that_say_one()
+    {
+        var statistics = await GetAsync(
+            Viewing(runtimeMinutes: 117),
+            Viewing(runtimeMinutes: 90),
+            // A manually added movie that does not say how long it is cannot contribute.
+            Viewing(runtimeMinutes: null));
+
+        Assert.Equal(207, statistics.Totals.RuntimeMinutes);
+        // So the page can say what the sum is based on instead of passing it off as all of it.
+        Assert.Equal(2, statistics.Totals.ViewingsWithKnownRuntime);
+        Assert.Equal(3, statistics.Totals.Viewings);
+    }
+
+    [Fact]
+    public async Task The_average_rating_is_over_the_rated_viewings_only()
+    {
+        var statistics = await GetAsync(Viewing(rating: 10), Viewing(rating: 7), Viewing(rating: null));
+
+        // In half stars, like every rating: 8.5 of 10 is 4.25 of 5 stars.
+        Assert.Equal(8.5m, statistics.Totals.AverageHalfStars);
+        Assert.Equal(2, statistics.Totals.RatedViewings);
+    }
+
+    [Fact]
+    public async Task An_average_is_rounded_rather_than_endless()
+    {
+        var statistics = await GetAsync(Viewing(rating: 10), Viewing(rating: 7), Viewing(rating: 8));
+
+        Assert.Equal(8.33m, statistics.Totals.AverageHalfStars);
+    }
+
+    [Fact]
+    public async Task Every_rating_has_a_bar_and_the_given_ones_are_counted()
+    {
+        var statistics = await GetAsync(
+            Viewing(rating: 8), Viewing(rating: 8), Viewing(rating: 1), Viewing(rating: null));
+
+        Assert.Equal(
+            Enumerable.Range(1, 10).Select(halfStars => new Rating(halfStars)),
+            statistics.Ratings.Select(rating => rating.Rating));
+        Assert.Equal(2, statistics.Ratings.Single(rating => rating.Rating.HalfStars == 8).Viewings);
+        Assert.Equal(1, statistics.Ratings.Single(rating => rating.Rating.HalfStars == 1).Viewings);
+        Assert.Equal(0, statistics.Ratings.Single(rating => rating.Rating.HalfStars == 5).Viewings);
+    }
+
+    [Fact]
+    public async Task The_months_are_the_last_twelve_in_order_with_their_gaps()
+    {
+        var statistics = await GetAsync(
+            Viewing(watchedOn: Today),
+            Viewing(watchedOn: new DateOnly(2026, 11, 1)),
+            Viewing(watchedOn: new DateOnly(2026, 9, 30)));
+
+        Assert.Equal(new DateOnly(2025, 12, 1), statistics.ViewingsPerMonth[0].Month);
+        Assert.Equal(new DateOnly(2026, 11, 1), statistics.ViewingsPerMonth[^1].Month);
+        Assert.Equal(2, statistics.ViewingsPerMonth[^1].Viewings);
+        // October is empty, and says so rather than being left out: a gap is part of the picture.
+        Assert.Equal(new DateOnly(2026, 10, 1), statistics.ViewingsPerMonth[^2].Month);
+        Assert.Equal(0, statistics.ViewingsPerMonth[^2].Viewings);
+        Assert.Equal(1, statistics.ViewingsPerMonth[^3].Viewings);
+    }
+
+    [Fact]
+    public async Task A_viewing_older_than_the_chart_still_counts_in_the_totals()
+    {
+        var statistics = await GetAsync(Viewing(watchedOn: new DateOnly(2019, 5, 4), rating: 10));
+
+        Assert.All(statistics.ViewingsPerMonth, month => Assert.Equal(0, month.Viewings));
+        Assert.Equal(1, statistics.Totals.Viewings);
+        Assert.Equal(new DateOnly(2019, 5, 4), statistics.Totals.FirstViewingOn);
+    }
+
+    [Fact]
+    public async Task Genres_are_counted_per_genre_with_their_own_average()
+    {
+        var statistics = await GetAsync(
+            Viewing(genres: ["Horror", "Science Fiction"], rating: 9),
+            Viewing(genres: ["Horror"], rating: 7),
+            Viewing(genres: ["Horror"], rating: null),
+            Viewing(genres: ["Comedy"], rating: 4));
+
+        Assert.Equal(["Horror", "Comedy", "Science Fiction"], statistics.Genres.Select(genre => genre.Name));
+        var horror = statistics.Genres[0];
+        // A viewing counts for each of its movie's genres, and the average skips the unrated one.
+        Assert.Equal(3, horror.Viewings);
+        Assert.Equal(8m, horror.AverageHalfStars);
+        Assert.Equal(9m, statistics.Genres.Single(genre => genre.Name == "Science Fiction").AverageHalfStars);
+    }
+
+    [Fact]
+    public async Task Movies_without_a_genre_are_counted_instead_of_dropped()
+    {
+        var statistics = await GetAsync(Viewing(genres: ["Horror"]), Viewing(), Viewing());
+
+        Assert.Equal(2, statistics.ViewingsWithoutGenre);
+        Assert.Equal("Horror", Assert.Single(statistics.Genres).Name);
+    }
+
+    [Fact]
+    public async Task A_genre_without_a_single_rating_has_no_average_rather_than_a_zero()
+    {
+        var statistics = await GetAsync(Viewing(genres: ["Horror"], rating: null));
+
+        Assert.Null(Assert.Single(statistics.Genres).AverageHalfStars);
+    }
+
+    [Fact]
+    public async Task Tags_are_counted_with_their_own_average()
+    {
+        var statistics = await GetAsync(
+            Viewing(tags: ["cinema"], rating: 10),
+            Viewing(tags: ["cinema", "date night"], rating: 9),
+            Viewing(tags: ["home"], rating: 4));
+
+        Assert.Equal(["cinema", "date night", "home"], statistics.Tags.Select(tag => tag.Tag));
+        Assert.Equal(2, statistics.Tags[0].Viewings);
+        Assert.Equal(9.5m, statistics.Tags[0].AverageHalfStars);
+        Assert.Equal(4m, statistics.Tags.Single(tag => tag.Tag == "home").AverageHalfStars);
+    }
+
+    [Fact]
+    public async Task Only_the_most_used_tags_are_listed()
+    {
+        // A diary can carry hundreds of tags; the page shows the ones that say something about a habit.
+        var viewings = Enumerable
+            .Range(1, StatisticsService.TopTags + 5)
+            .SelectMany(number => Enumerable.Repeat(Viewing(tags: [$"tag-{number:00}"]), number))
+            .ToArray();
+
+        var statistics = await GetAsync(viewings);
+
+        Assert.Equal(StatisticsService.TopTags, statistics.Tags.Count);
+        Assert.Equal("tag-15", statistics.Tags[0].Tag);
+        Assert.DoesNotContain(statistics.Tags, tag => tag.Tag == "tag-01");
+    }
+
+    [Fact]
+    public async Task The_longest_streak_is_the_longest_run_of_days()
+    {
+        var statistics = await GetAsync(
+            Viewing(watchedOn: new DateOnly(2026, 3, 1)),
+            Viewing(watchedOn: new DateOnly(2026, 3, 2)),
+            // Twice on one day is still one day of the streak.
+            Viewing(watchedOn: new DateOnly(2026, 3, 2)),
+            Viewing(watchedOn: new DateOnly(2026, 3, 3)),
+            Viewing(watchedOn: new DateOnly(2026, 3, 5)));
+
+        Assert.Equal(3, statistics.Totals.LongestStreakDays);
+    }
+
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(1, 2)]
+    [InlineData(2, 0)]
+    public async Task A_streak_counts_as_current_until_a_whole_day_passed_without_a_viewing(
+        int daysSinceLastViewing, int expected)
+    {
+        var last = Today.AddDays(-daysSinceLastViewing);
+
+        var statistics = await GetAsync(Viewing(watchedOn: last.AddDays(-1)), Viewing(watchedOn: last));
+
+        Assert.Equal(expected, statistics.Totals.CurrentStreakDays);
+        Assert.Equal(2, statistics.Totals.LongestStreakDays);
+    }
+
+    [Fact]
+    public async Task A_user_only_counts_their_own_viewings()
+    {
+        _viewings.Add(Bob, Viewing(rating: 10), Viewing(rating: 10));
+
+        var statistics = await GetAsync(Viewing(rating: 2));
+
+        Assert.Equal(1, statistics.Totals.Viewings);
+        Assert.Equal(2m, statistics.Totals.AverageHalfStars);
+    }
+}

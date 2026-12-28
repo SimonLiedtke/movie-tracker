@@ -1,0 +1,79 @@
+using MovieTracker.Domain.Diary;
+
+namespace MovieTracker.Application.Statistics;
+
+/// <summary>
+/// What a user's diary adds up to. Every number is about their own viewings only, and a user who has logged
+/// nothing yet gets zeros and empty lists rather than nothing at all.
+/// </summary>
+/// <param name="ViewingsPerMonth">The last months, oldest first, including the ones without a viewing.</param>
+/// <param name="Ratings">How often each rating was given, every rating from half a star to five, lowest first.</param>
+/// <param name="Genres">The genres of the watched movies, most watched first.</param>
+/// <param name="ViewingsWithoutGenre">
+/// Viewings of movies that have no genre at all, which <paramref name="Genres"/> cannot account for. Manually
+/// added movies often have none, so leaving this out would quietly drop them from the breakdown.
+/// </param>
+/// <param name="Tags">The most used tags of the viewings, most used first.</param>
+public sealed record StatisticsView(
+    ViewingTotals Totals,
+    IReadOnlyList<MonthlyViewings> ViewingsPerMonth,
+    IReadOnlyList<RatingCount> Ratings,
+    IReadOnlyList<GenreStatistics> Genres,
+    int ViewingsWithoutGenre,
+    IReadOnlyList<TagStatistics> Tags);
+
+/// <summary>
+/// The whole diary in numbers, over its whole time, not only the months of
+/// <see cref="StatisticsView.ViewingsPerMonth"/>.
+/// </summary>
+/// <param name="Viewings">Logged viewings, rewatches included.</param>
+/// <param name="Movies">Distinct movies among them, so a movie watched three times counts once.</param>
+/// <param name="Rewatches">Viewings marked as a rewatch.</param>
+/// <param name="Liked">Viewings marked as liked.</param>
+/// <param name="Reviews">Viewings that were written about.</param>
+/// <param name="RuntimeMinutes">
+/// The runtime of the watched movies, added up. Only of the <paramref name="ViewingsWithKnownRuntime"/>: a movie
+/// without a runtime, which manually added ones often are, cannot contribute.
+/// </param>
+/// <param name="ViewingsWithKnownRuntime">
+/// How many viewings <paramref name="RuntimeMinutes"/> is made of, so the page can say what it is based on instead
+/// of presenting an incomplete sum as the whole truth.
+/// </param>
+/// <param name="AverageHalfStars">
+/// The average rating, over the <paramref name="RatedViewings"/> only. Null while nothing is rated. In half stars,
+/// like every other rating of the API, so 7.5 means 3.75 of 5 stars.
+/// </param>
+/// <param name="RatedViewings">How many viewings carry a rating at all.</param>
+/// <param name="LongestStreakDays">The most days in a row with at least one viewing, ever.</param>
+/// <param name="CurrentStreakDays">
+/// The days in a row with a viewing that reach up to today. Yesterday still counts, so a streak is only broken
+/// once a whole day passed without a viewing, rather than every morning until something is logged.
+/// </param>
+/// <param name="FirstViewingOn">The oldest logged viewing, null while there is none.</param>
+/// <param name="LastViewingOn">The most recent logged viewing, null while there is none.</param>
+public sealed record ViewingTotals(
+    int Viewings,
+    int Movies,
+    int Rewatches,
+    int Liked,
+    int Reviews,
+    int RuntimeMinutes,
+    int ViewingsWithKnownRuntime,
+    decimal? AverageHalfStars,
+    int RatedViewings,
+    int LongestStreakDays,
+    int CurrentStreakDays,
+    DateOnly? FirstViewingOn,
+    DateOnly? LastViewingOn);
+
+/// <param name="Month">The first day of the month, since a month has no date of its own.</param>
+public sealed record MonthlyViewings(DateOnly Month, int Viewings);
+
+public sealed record RatingCount(Rating Rating, int Viewings);
+
+/// <param name="AverageHalfStars">Over the rated viewings of this genre only; null while none of them is rated.</param>
+public sealed record GenreStatistics(string Name, int Viewings, decimal? AverageHalfStars);
+
+/// <param name="Tag">In its normalized form, as it is stored.</param>
+/// <param name="AverageHalfStars">Over the rated viewings with this tag only; null while none of them is rated.</param>
+public sealed record TagStatistics(string Tag, int Viewings, decimal? AverageHalfStars);

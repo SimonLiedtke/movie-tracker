@@ -38,6 +38,8 @@ tags:
     description: Import of the diary and watchlist from other services
   - name: Activity log
     description: What the user did that modified the database
+  - name: Statistics
+    description: What the user's diary adds up to
 
 paths:
   /api/movies:
@@ -681,6 +683,21 @@ paths:
               schema: { $ref: '#/components/schemas/ActivityLogEntryPage' }
         '400': { $ref: '#/components/responses/ValidationError' }
 
+  /api/statistics:
+    get:
+      tags: [Statistics]
+      operationId: getStatistics
+      summary: What the user's diary adds up to
+      description: |
+        The user's own totals, their viewings per month over the last twelve months, how often they gave each
+        rating, and the genres and most used tags of what they watched. Counted over their own viewings only.
+      responses:
+        '200':
+          description: The statistics of the user's diary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Statistics' }
+
   /api/imports/letterboxd:
     post:
       tags: [Import]
@@ -1132,6 +1149,144 @@ components:
           type: string
           nullable: true
           description: What exactly happened, in a few words (e.g. the rating or the note). Null if the type says it all.
+
+    Statistics:
+      type: object
+      required: [totals, viewingsPerMonth, ratings, genres, viewingsWithoutGenre, tags]
+      properties:
+        totals: { $ref: '#/components/schemas/ViewingTotals' }
+        viewingsPerMonth:
+          type: array
+          description: The last twelve months, oldest first, including the ones without a viewing.
+          items: { $ref: '#/components/schemas/MonthlyViewings' }
+        ratings:
+          type: array
+          description: How often each rating was given, from half a star to five, lowest first.
+          items: { $ref: '#/components/schemas/RatingCount' }
+        genres:
+          type: array
+          description: |
+            The genres of the watched movies, most watched first. A viewing counts for each genre of its movie, so
+            these add up to more than the viewings.
+          items: { $ref: '#/components/schemas/GenreStatistics' }
+        viewingsWithoutGenre:
+          type: integer
+          description: Viewings of movies that have no genre, which `genres` cannot account for.
+        tags:
+          type: array
+          description: The most used tags of the viewings, most used first.
+          items: { $ref: '#/components/schemas/TagStatistics' }
+
+    ViewingTotals:
+      type: object
+      description: The whole diary in numbers, over its whole time, not only the months of the chart.
+      required:
+        - viewings
+        - movies
+        - rewatches
+        - liked
+        - reviews
+        - runtimeMinutes
+        - viewingsWithKnownRuntime
+        - ratedViewings
+        - longestStreakDays
+        - currentStreakDays
+      properties:
+        viewings:
+          type: integer
+          description: Logged viewings, rewatches included.
+        movies:
+          type: integer
+          description: 'Distinct movies among them: a movie watched three times counts once.'
+        rewatches:
+          type: integer
+          description: Viewings marked as a rewatch.
+        liked:
+          type: integer
+          description: Viewings marked as liked.
+        reviews:
+          type: integer
+          description: Viewings that were written about.
+        runtimeMinutes:
+          type: integer
+          description: The runtime of the watched movies, added up, over `viewingsWithKnownRuntime` only.
+        viewingsWithKnownRuntime:
+          type: integer
+          description: |
+            How many viewings `runtimeMinutes` is made of. A movie without a runtime cannot contribute, so this
+            says what the sum is based on.
+        averageRating:
+          type: number
+          nullable: true
+          description: |
+            In half stars like every rating of this API, so 7.5 means 3.75 of 5 stars. Over `ratedViewings` only;
+            null while nothing is rated.
+        ratedViewings:
+          type: integer
+          description: How many viewings carry a rating at all.
+        longestStreakDays:
+          type: integer
+          description: The most days in a row with at least one viewing, ever.
+        currentStreakDays:
+          type: integer
+          description: |
+            The days in a row with a viewing reaching up to today. Yesterday still counts, so a streak is only
+            broken once a whole day passed without a viewing.
+        firstViewingOn:
+          type: string
+          format: date
+          nullable: true
+          description: The oldest logged viewing. Null while there is none.
+        lastViewingOn:
+          type: string
+          format: date
+          nullable: true
+          description: The most recent logged viewing. Null while there is none.
+
+    MonthlyViewings:
+      type: object
+      required: [month, viewings]
+      properties:
+        month:
+          type: string
+          format: date
+          description: The first day of the month, since a month has no date of its own.
+        viewings: { type: integer }
+
+    RatingCount:
+      type: object
+      required: [rating, viewings]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: 'In half stars: 1 is half a star, 10 is five stars.'
+        viewings: { type: integer }
+
+    GenreStatistics:
+      type: object
+      required: [name, viewings]
+      properties:
+        name: { type: string }
+        viewings: { type: integer }
+        averageRating:
+          type: number
+          nullable: true
+          description: In half stars, over the rated viewings of this genre. Null while none of them is rated.
+
+    TagStatistics:
+      type: object
+      required: [tag, viewings]
+      properties:
+        tag:
+          type: string
+          description: In the normalized form it is stored in.
+        viewings: { type: integer }
+        averageRating:
+          type: number
+          nullable: true
+          description: In half stars, over the rated viewings with this tag. Null while none of them is rated.
 
     ActivityLogEntryPage:
       allOf:
