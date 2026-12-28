@@ -88,6 +88,7 @@ public class RoutingAndLoginTests : AppTest
     [Theory]
     [InlineData("/movies")]
     [InlineData("/diary/new")]
+    [InlineData("/diary/share")]
     [InlineData("/watchlist")]
     [InlineData("/activity")]
     [InlineData("/import")]
@@ -99,6 +100,21 @@ public class RoutingAndLoginTests : AppTest
 
         Assert.Equal($"/?returnUrl={Uri.EscapeDataString(url)}", CurrentUrl);
         Assert.Contains("Sign in with Google", app.Markup);
+    }
+
+    [Fact]
+    public async Task A_shared_diary_needs_no_session()
+    {
+        // Whoever has the link may read that diary; there is nothing to sign in for.
+        const string url = "/shared/diary/ABCDEFGHJKMNPQRSTVWXYZ0123456789";
+        Backend.Problem(HttpMethod.Get, $"/api{url.Replace("/shared/diary/", "/shared-diaries/")}",
+            System.Net.HttpStatusCode.NotFound, "Not found");
+        await SignedOutAsync();
+
+        var app = Open(url);
+
+        Assert.Equal(url, CurrentUrl);
+        Assert.DoesNotContain("Sign in with Google", app.Markup);
     }
 
     [Fact]

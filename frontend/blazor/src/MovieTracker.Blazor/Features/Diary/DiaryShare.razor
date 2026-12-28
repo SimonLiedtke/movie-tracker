@@ -1,0 +1,183 @@
+@page "/diary/share"
+@* The component is named after the page, so the model of the same name is reached under an alias. *@
+@using Share = MovieTracker.Blazor.Core.Api.DiaryShare
+@inject Api Api
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+
+@* The share link of the user's own diary: turning it on and off (which keeps the link), handing it out, and
+   replacing it when it reached someone it should not have. *@
+
+<PageTitle>Share your diary · Movie Tracker</PageTitle>
+
+<div class="level is-mobile">
+    <div class="level-left">
+        <h1 class="title level-item">Share your diary</h1>
+    </div>
+    <div class="level-right">
+        <a class="button is-light level-item" href="/diary">Back to the diary</a>
+    </div>
+</div>
+
+<ErrorNotification Error="error" OnDismiss="() => error = null" />
+
+@if (loading)
+{
+    <progress class="progress is-small is-primary" max="100"></progress>
+}
+else
+{
+    <div class="box">
+        @if (share is { } current)
+        {
+            <div class="field">
+                <label class="label" for="share-url">Your share link</label>
+                <div class="field has-addons">
+                    <div class="control is-expanded">
+                        <input id="share-url" class="input" type="text" readonly value="@ShareUrl" />
+                    </div>
+                    <div class="control">
+                        <button class="button is-primary" disabled="@(!current.IsEnabled)" @onclick="CopyAsync">
+                            @(copied ? "Copied" : "Copy")
+                        </button>
+                    </div>
+                </div>
+                <p class="help">
+                    @if (current.IsEnabled)
+                    {
+                        <text>
+                            Anybody with this link can read your whole diary without signing in. They see nothing
+                            else of your account, and cannot change anything.
+                        </text>
+                    }
+                    else
+                    {
+                        <text>
+                            Sharing is off: this link does not work at the moment. Turning it on again hands out
+                            the same link.
+                        </text>
+                    }
+                </p>
+            </div>
+
+            <div class="buttons">
+                @if (current.IsEnabled)
+                {
+                    <button class="button is-warning" disabled="@saving" @onclick="() => SetEnabledAsync(false)">
+                        Turn sharing off
+                    </button>
+                }
+                else
+                {
+                    <button class="button is-primary" disabled="@saving" @onclick="() => SetEnabledAsync(true)">
+                        Turn sharing on
+                    </button>
+                }
+                <button class="button is-danger is-outlined" disabled="@saving" @onclick="RegenerateAsync">
+                    New link
+                </button>
+            </div>
+            <p class="help has-text-grey">
+                <strong>New link</strong> replaces the link, so everybody who has the current one loses access.
+                Shared since @Dates.FormatDateTime(current.CreatedAt).
+            </p>
+        }
+        else
+        {
+            <p class="mb-4">
+                Your diary is private. Sharing it creates a link that lets anybody who has it read your whole
+                diary without signing in &mdash; your watchlist, your movies and your activity log stay private,
+                and nothing can be changed through the link.
+            </p>
+            <button class="button is-primary" disabled="@saving" @onclick="() => SetEnabledAsync(true)">
+                Create a share link
+            </button>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The share, or null while the diary has never been shared.</summary>
+    private Share? share;
+    private bool loading = true;
+    private bool saving;
+    private bool copied;
+    private ApiError? error;
+
+    /// <summary>The link to hand out, or null while the diary has never been shared.</summary>
+    private string? ShareUrl =>
+        share is { } current ? new Uri(new Uri(Navigation.BaseUri), $"/shared/diary/{current.Token}").ToString() : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            share = await Api.DiaryShare.GetAsync();
+        }
+        catch (Exception failure)
+        {
+            var apiError = ApiError.From(failure);
+            // 404 only means that the diary has never been shared, which is the normal starting point.
+            if (apiError.Status == 404)
+            {
+                share = null;
+            }
+            else
+            {
+                error = apiError;
+            }
+        }
+
+        loading = false;
+    }
+
+    private Task SetEnabledAsync(bool isEnabled) => SaveAsync(() => Api.DiaryShare.SetEnabledAsync(isEnabled));
+
+    private async Task RegenerateAsync()
+    {
+        const string question =
+            "Replace the link with a new one? Everybody who has the current link loses access to your diary.";
+        if (!await Js.InvokeAsync<bool>("confirm", question))
+        {
+            return;
+        }
+
+        await SaveAsync(Api.DiaryShare.RegenerateAsync);
+    }
+
+    private async Task SaveAsync(Func<Task<Share>> request)
+    {
+        saving = true;
+        copied = false;
+        try
+        {
+            share = await request();
+            error = null;
+        }
+        catch (Exception failure)
+        {
+            error = ApiError.From(failure);
+        }
+
+        saving = false;
+    }
+
+    private async Task CopyAsync()
+    {
+        if (ShareUrl is not { } url)
+        {
+            return;
+        }
+
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", url);
+            copied = true;
+        }
+        catch (JSException)
+        {
+            // No clipboard permission (or no clipboard at all): the link is in the field, ready to be copied by hand.
+            copied = false;
+        }
+    }
+}

@@ -1,0 +1,192 @@
+@page "/shared/diary/{Token}"
+@* The component is named after the page, so the model of the same name is reached under an alias. *@
+@using SharedView = MovieTracker.Blazor.Core.Api.SharedDiary
+@attribute [PublicPage]
+@inject Api Api
+@inject NavigationManager Navigation
+
+@* A diary somebody shared by link, for whoever has the link: read-only, without signing in, and with no way
+   into the rest of that user's account. *@
+
+<PageTitle>Shared diary · Movie Tracker</PageTitle>
+
+<ErrorNotification Error="error" OnDismiss="() => error = null" />
+
+@if (unknownLink)
+{
+    <div class="notification">
+        <h1 class="title is-4">This link does not work</h1>
+        <p>
+            Nobody is sharing a diary under this link. It may have been replaced by a new one, or its owner may
+            have turned sharing off.
+        </p>
+    </div>
+}
+else if (diary is { } shared)
+{
+    <h1 class="title">@shared.OwnerName&rsquo;s diary</h1>
+    <p class="subtitle is-6 has-text-grey">
+        @shared.Entries.TotalCount @(shared.Entries.TotalCount == 1 ? "viewing" : "viewings"), shared by link
+    </p>
+
+    @if (shared.Entries.Items.Count > 0)
+    {
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        <th>Day</th>
+                        <th colspan="2">Movie</th>
+                        <th>Rating</th>
+                        <th class="is-hidden-mobile">Review</th>
+                    </tr>
+                </thead>
+                @foreach (var group in Groups())
+                {
+                    <tbody @key="group.Key">
+                        <tr class="has-background-light">
+                            <th colspan="5" class="has-text-weight-semibold">@group.Label</th>
+                        </tr>
+                        @foreach (var entry in group.Entries)
+                        {
+                            <tr @key="entry.Id">
+                                <td class="is-nowrap">@Dates.FormatDay(entry.WatchedOn)</td>
+                                <td style="width: 3.5rem">
+                                    <Poster Url="@entry.Movie.PosterUrl" Title="@entry.Movie.Title" />
+                                </td>
+                                <td>
+                                    <span class="has-text-weight-semibold">@entry.Movie.Title</span>
+                                    @if (entry.Movie.ReleaseDate is not null)
+                                    {
+                                        <span class="has-text-grey"> (@Dates.YearOf(entry.Movie.ReleaseDate))</span>
+                                    }
+                                    @if (entry.IsRewatch)
+                                    {
+                                        <span class="tag is-light ml-1" title="Rewatch">↻</span>
+                                    }
+                                    @if (entry.Liked)
+                                    {
+                                        <span class="has-text-danger ml-1" title="Liked">♥</span>
+                                    }
+                                    @if (entry.Tags.Count > 0)
+                                    {
+                                        <div class="tags mb-0">
+                                            @foreach (var tag in entry.Tags)
+                                            {
+                                                <span class="tag is-light" @key="tag">@tag</span>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                                <td><Rating HalfStars="entry.Rating" /></td>
+                                <td class="is-hidden-mobile pre-wrap">@entry.Review</td>
+                            </tr>
+                        }
+                    </tbody>
+                }
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="notification">This diary has no entries yet.</div>
+    }
+
+    <Pagination Page="shared.Entries.Page" PageSize="shared.Entries.PageSize"
+                TotalCount="shared.Entries.TotalCount" OnPageChange="GoToPage" />
+}
+else if (loading)
+{
+    <progress class="progress is-small is-primary" max="100"></progress>
+}
+
+@code {
+    private const int PageSize = 25;
+
+    private sealed record MonthGroup(string Key, string Label, List<DiaryEntry> Entries);
+
+    /// <summary>The secret of the share link, from the URL.</summary>
+    [Parameter]
+    public string Token { get; set; } = "";
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public string? PageText { get; set; }
+
+    private SharedView? diary;
+    private bool loading = true;
+
+    /// <summary>The link is unknown, or its owner turned sharing off: a visitor cannot tell the two apart.</summary>
+    private bool unknownLink;
+    private ApiError? error;
+    private string? loadedKey;
+
+    /// <summary>Numbers the requests, so that the answer to an outdated one is ignored.</summary>
+    private int latestLoad;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var page = Parse.Page(PageText);
+
+        // Every load goes through here, so that a newer one always cancels an older one.
+        var key = $"{Token}|{page}";
+        if (key == loadedKey)
+        {
+            return;
+        }
+
+        loadedKey = key;
+        await LoadAsync(page);
+    }
+
+    private async Task LoadAsync(int page)
+    {
+        var thisLoad = ++latestLoad;
+        loading = true;
+        try
+        {
+            var loaded = await Api.SharedDiary.GetAsync(Token, new PageQuery(page, PageSize));
+            if (thisLoad != latestLoad)
+            {
+                return;
+            }
+
+            diary = loaded;
+            error = null;
+            unknownLink = false;
+        }
+        catch (Exception failure)
+        {
+            if (thisLoad != latestLoad)
+            {
+                return;
+            }
+
+            var apiError = ApiError.From(failure);
+            diary = null;
+            unknownLink = apiError.Status == 404;
+            error = apiError.Status == 404 ? null : apiError;
+        }
+
+        loading = false;
+    }
+
+    /// <summary>The current page's entries grouped by month, in the order the API returned them.</summary>
+    private List<MonthGroup> Groups()
+    {
+        var groups = new List<MonthGroup>();
+        foreach (var entry in diary?.Entries.Items ?? [])
+        {
+            var key = Dates.MonthOf(entry.WatchedOn);
+            if (groups.Count == 0 || groups[^1].Key != key)
+            {
+                groups.Add(new MonthGroup(key, Dates.FormatMonth(entry.WatchedOn), []));
+            }
+
+            groups[^1].Entries.Add(entry);
+        }
+
+        return groups;
+    }
+
+    private void GoToPage(int page) => Navigation.NavigateWith(("page", page));
+}
