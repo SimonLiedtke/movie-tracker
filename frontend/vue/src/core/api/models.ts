@@ -103,6 +103,9 @@ export interface DiaryEntryRequest {
   tags: string[];
 }
 
+/** Something a movie may not say, which leaves its viewings out of a part of the statistics. */
+export type MissingMovieData = 'releaseDate' | 'runtime' | 'genre';
+
 export interface DiaryQuery {
   from?: string;
   to?: string;
@@ -115,6 +118,8 @@ export interface DiaryQuery {
   ratingFrom?: number;
   /** Only entries rated at most this, in half stars (1-10). Unrated entries do not match. */
   ratingTo?: number;
+  /** Only entries whose movie does not say this. */
+  missing?: MissingMovieData;
   page?: number;
   pageSize?: number;
 }

@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { StatisticsApi } from '../../core/api/api';
 import { ApiError, toApiError } from '../../core/api/api-error';
 import { RuntimeViewings, Statistics as StatisticsData } from '../../core/api/models';
@@ -8,7 +9,7 @@ import { formatRating } from '../../shared/rating';
 
 @Component({
   selector: 'app-statistics',
-  imports: [ErrorNotification],
+  imports: [RouterLink, ErrorNotification],
   templateUrl: './statistics.html',
 })
 export class Statistics {

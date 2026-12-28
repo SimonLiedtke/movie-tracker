@@ -120,7 +120,9 @@
       }
       @if (statistics.viewingsWithoutGenre) {
         <p class="has-text-grey" data-test="without-genre">
-          {{ statistics.viewingsWithoutGenre }} viewings of movies without a genre.
+          <a routerLink="/diary" [queryParams]="{ missing: 'genre' }">
+            {{ statistics.viewingsWithoutGenre }} viewings of movies without a genre</a
+          >.
         </p>
       }
       @if (statistics.genres.length === 0 && !statistics.viewingsWithoutGenre) {
@@ -147,8 +149,10 @@
       }
       @if (statistics.viewingsWithoutReleaseDate) {
         <p class="has-text-grey" data-test="without-release-date">
-          {{ statistics.viewingsWithoutReleaseDate }} viewings of movies that do not say when they
-          came out.
+          <a routerLink="/diary" [queryParams]="{ missing: 'releaseDate' }">
+            {{ statistics.viewingsWithoutReleaseDate }} viewings of movies that do not say when they
+            came out</a
+          >.
         </p>
       }
       @if (statistics.decades.length === 0 && !statistics.viewingsWithoutReleaseDate) {
@@ -176,7 +180,10 @@
       @if (statistics.totals.viewingsWithKnownRuntime < statistics.totals.viewings) {
         <p class="has-text-grey" data-test="without-runtime">
           Over {{ statistics.totals.viewingsWithKnownRuntime }} of
-          {{ statistics.totals.viewings }} viewings; the others do not say how long they are.
+          {{ statistics.totals.viewings }} viewings;
+          <a routerLink="/diary" [queryParams]="{ missing: 'runtime' }"
+            >the others do not say how long they are</a
+          >.
         </p>
       }
     </div>

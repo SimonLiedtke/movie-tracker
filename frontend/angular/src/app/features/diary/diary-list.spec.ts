@@ -105,3 +105,77 @@ describe('Diary tag filter', () => {
     expect(page().textContent).toContain('No tags yet.');
   });
 });
+
+describe('Diary filter for what a movie does not say', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'diary', component: DiaryList }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => http.verify());
+
+  const page = () => harness.routeNativeElement as HTMLElement;
+  const select = () => page().querySelector<HTMLSelectElement>('select#missing')!;
+
+  async function open(target: string, filter: string) {
+    await harness.navigateByUrl(target, DiaryList);
+    http.expectOne('/api/diary-entries/tags').flush([]);
+    http.expectOne(`/api/diary-entries?${filter}page=1&pageSize=25`).flush(EMPTY);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  it('offers everything a movie can be missing', async () => {
+    await open('/diary', '');
+
+    expect(Array.from(select().options).map((option) => option.textContent!.trim())).toEqual([
+      'Nothing',
+      'Release date',
+      'Runtime',
+      'Genre',
+    ]);
+  });
+
+  it.each(['releaseDate', 'runtime', 'genre'])(
+    'asks the API for %s from the URL',
+    async (value) => {
+      await open(`/diary?missing=${value}`, `missing=${value}&`);
+
+      expect(select().value).toBe(value);
+    },
+  );
+
+  it('drops a value the API does not know instead of asking for it', async () => {
+    // The API answers 400 for an unknown value, so a typo in a hand-written URL must not be passed on.
+    await open('/diary?missing=poster', '');
+
+    expect(select().value).toBe('');
+  });
+
+  it('filters when one is picked, and goes back to the first page', async () => {
+    // Not through `open`, which assumes the first page.
+    await harness.navigateByUrl('/diary?page=3', DiaryList);
+    http.expectOne('/api/diary-entries/tags').flush([]);
+    http.expectOne('/api/diary-entries?page=3&pageSize=25').flush(EMPTY);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    select().value = 'genre';
+    select().dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+
+    http.expectOne('/api/diary-entries?missing=genre&page=1&pageSize=25').flush(EMPTY);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/diary?missing=genre');
+  });
+});

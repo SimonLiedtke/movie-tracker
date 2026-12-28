@@ -193,6 +193,27 @@ describe('Statistics', () => {
     expect(find('without-genre')!.textContent).toContain('3 viewings of movies without a genre');
   });
 
+  it('links each footnote to the diary entries it leaves out', async () => {
+    // "1 viewings of movies that do not say when they came out" should answer *which*.
+    await open(
+      statistics({
+        viewingsWithoutGenre: 3,
+        viewingsWithoutReleaseDate: 2,
+        totals: { ...statistics().totals, viewingsWithKnownRuntime: 8 },
+      }),
+    );
+
+    expect(find('without-genre')!.querySelector('a')!.getAttribute('href')).toBe(
+      '/diary?missing=genre',
+    );
+    expect(find('without-release-date')!.querySelector('a')!.getAttribute('href')).toBe(
+      '/diary?missing=releaseDate',
+    );
+    expect(find('without-runtime')!.querySelector('a')!.getAttribute('href')).toBe(
+      '/diary?missing=runtime',
+    );
+  });
+
   it('invites the user to log something when the diary is empty', async () => {
     await open(
       statistics({
