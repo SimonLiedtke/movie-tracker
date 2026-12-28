@@ -126,7 +126,8 @@ is available at http://localhost:5080/openapi/v1.json.
 
 The **Activity** page of the frontend (`/activity`, `GET /api/activity-log`) lists what the signed-in user did that
 modified the database, most recent first and with the time: logging, changing and deleting viewings (including
-rating changes), putting movies on the watchlist, changing their notes and tags and removing them, adding, changing, importing
+rating changes), sharing the diary by link (turning it on, turning it off and replacing the link), putting movies on
+the watchlist, changing their notes and tags and removing them, adding, changing, importing
 and deleting movies, and Letterboxd imports (one line per import). The use cases write each line in the same save
 as the change itself. Saving something unchanged (e.g. the same note again) is not logged. The log keeps the movie's
 title, so a line about a deleted movie still reads well. Nothing is logged for actions that happened before the log was added.
@@ -177,6 +178,10 @@ changed through it.
 - Posters of manually added movies are served from this app and are otherwise readable by their owner only, so a
   shared entry points at `/api/shared-diaries/{token}/movies/{movieId}/poster` instead. That URL only serves
   movies the shared diary has an entry about: the token opens the diary, not the owner's whole collection.
+- Every change to a share is a line of the owner's [activity log](#activity-log): turning the sharing on, turning it
+  off and replacing the link. So the owner can see afterwards since when their diary has been readable by link, and
+  that a link they no longer trust was really replaced. Reading a shared diary is not logged: the log says what its
+  owner did, and a visitor is not told apart from the next one anyway.
 - In the frontends, **Share** on the diary page opens `/diary/share`, which creates the link, copies it, turns
   sharing off and on again, and replaces the link with **New link**. A visitor opens `/shared/diary/<token>`,
   which besides the sign-in page is the only page that needs no session; it shows the viewings with their

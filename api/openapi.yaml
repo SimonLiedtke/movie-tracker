@@ -1106,6 +1106,9 @@ components:
             - diaryEntryAdded
             - diaryEntryUpdated
             - diaryEntryDeleted
+            - diaryShareEnabled
+            - diaryShareDisabled
+            - diaryShareLinkReplaced
             - watchlistItemAdded
             - watchlistNoteChanged
             - watchlistTagsChanged

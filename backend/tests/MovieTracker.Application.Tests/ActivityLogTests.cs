@@ -8,6 +8,7 @@ using MovieTracker.Application.Watchlist;
 using MovieTracker.Domain.Activity;
 using MovieTracker.Domain.Diary;
 using MovieTracker.Domain.Movies;
+using MovieTracker.Domain.Users;
 
 namespace MovieTracker.Application.Tests;
 
@@ -24,9 +25,12 @@ public sealed class ActivityLogTests
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly StubTmdbClient _tmdb = new();
     private readonly TestClock _clock = new(Start);
+    private readonly FakeUserRepository _users = new();
     private readonly FakeDiaryRepository _diary;
+    private readonly FakeDiaryShareRepository _shares;
     private readonly FakeWatchlistRepository _watchlist;
     private readonly DiaryService _diaryService;
+    private readonly DiaryShareService _shareService;
     private readonly WatchlistService _watchlistService;
     private readonly MovieService _movieService;
     private readonly ActivityLogService _service;
@@ -36,6 +40,8 @@ public sealed class ActivityLogTests
         _diary = new FakeDiaryRepository(_movies);
         _watchlist = new FakeWatchlistRepository(_movies);
         _diaryService = new DiaryService(_diary, _watchlist, _movies, _log, _unitOfWork, _clock);
+        _shares = new FakeDiaryShareRepository(_users);
+        _shareService = new DiaryShareService(_shares, _diary, _movies, _log, _unitOfWork, _clock);
         _watchlistService = new WatchlistService(_watchlist, _movies, _log, _unitOfWork, _clock);
         _movieService = new MovieService(_movies, _genres, _log, _unitOfWork, _tmdb, _clock, NullLogger<MovieService>.Instance);
         _service = new ActivityLogService(_log);
@@ -59,6 +65,14 @@ public sealed class ActivityLogTests
         var entry = Assert.Single(entries);
         Assert.Equal(type, entry.Type);
         return entry;
+    }
+
+    /// <summary>A user who can own a share, since a shared diary names its owner. Returns their own ID.</summary>
+    private Guid AddUser(string name = "alice")
+    {
+        var user = new User($"test-{name}", $"{name}@example.com", name, null, Start);
+        _users.Users.Add(user);
+        return user.Id;
     }
 
     // --- Diary
@@ -186,6 +200,121 @@ public sealed class ActivityLogTests
         _log.Entries.Clear();
 
         Assert.False(await _diaryService.DeleteAsync(Alice, created.Entry!.Id, Ct));
+
+        Assert.Empty(_log.Entries);
+    }
+
+    // --- Diary share
+
+    [Fact]
+    public async Task Sharing_the_diary_is_logged()
+    {
+        await _shareService.SetEnabledAsync(Alice, true, Ct);
+
+        var entry = Single(_log.Entries, ActivityType.DiaryShareEnabled);
+        Assert.Equal((Alice, Start), (entry.UserId, entry.OccurredAt));
+        // A share is about the whole diary, not about one movie, and its type says everything there is to say.
+        Assert.Null(entry.MovieId);
+        Assert.Null(entry.MovieTitle);
+        Assert.Null(entry.Detail);
+        Assert.Equal(1, _unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task Sharing_a_diary_that_is_already_shared_is_not_logged_again()
+    {
+        await _shareService.SetEnabledAsync(Alice, true, Ct);
+        _log.Entries.Clear();
+
+        await _shareService.SetEnabledAsync(Alice, true, Ct);
+
+        Assert.Empty(_log.Entries);
+    }
+
+    [Fact]
+    public async Task Turning_sharing_off_is_logged()
+    {
+        await _shareService.SetEnabledAsync(Alice, true, Ct);
+        _log.Entries.Clear();
+
+        await _shareService.SetEnabledAsync(Alice, false, Ct);
+
+        Assert.Equal(Alice, Single(_log.Entries, ActivityType.DiaryShareDisabled).UserId);
+    }
+
+    [Fact]
+    public async Task Turning_sharing_on_again_is_logged()
+    {
+        await _shareService.SetEnabledAsync(Alice, true, Ct);
+        await _shareService.SetEnabledAsync(Alice, false, Ct);
+        _log.Entries.Clear();
+
+        await _shareService.SetEnabledAsync(Alice, true, Ct);
+
+        Single(_log.Entries, ActivityType.DiaryShareEnabled);
+    }
+
+    [Fact]
+    public async Task Turning_sharing_off_before_it_was_ever_on_is_not_logged()
+    {
+        // Nothing was ever shared, so nothing happened that the user would look for in their log.
+        await _shareService.SetEnabledAsync(Alice, false, Ct);
+
+        Assert.Empty(_log.Entries);
+    }
+
+    [Fact]
+    public async Task Replacing_the_share_link_is_logged()
+    {
+        await _shareService.SetEnabledAsync(Alice, true, Ct);
+        _log.Entries.Clear();
+
+        await _shareService.RegenerateAsync(Alice, Ct);
+
+        Assert.Equal(Alice, Single(_log.Entries, ActivityType.DiaryShareLinkReplaced).UserId);
+    }
+
+    [Fact]
+    public async Task Replacing_the_link_of_a_share_that_is_off_is_logged()
+    {
+        await _shareService.SetEnabledAsync(Alice, true, Ct);
+        await _shareService.SetEnabledAsync(Alice, false, Ct);
+        _log.Entries.Clear();
+
+        await _shareService.RegenerateAsync(Alice, Ct);
+
+        Single(_log.Entries, ActivityType.DiaryShareLinkReplaced);
+    }
+
+    [Fact]
+    public async Task Asking_for_a_link_of_a_diary_that_was_never_shared_is_logged_as_sharing_it()
+    {
+        // There was no link to replace: this hands out the first one, which starts the sharing.
+        await _shareService.RegenerateAsync(Alice, Ct);
+
+        Single(_log.Entries, ActivityType.DiaryShareEnabled);
+    }
+
+    [Fact]
+    public async Task Reading_a_share_is_not_logged()
+    {
+        await _shareService.SetEnabledAsync(Alice, true, Ct);
+        _log.Entries.Clear();
+
+        await _shareService.GetAsync(Alice, Ct);
+
+        Assert.Empty(_log.Entries);
+    }
+
+    [Fact]
+    public async Task Reading_a_shared_diary_is_not_logged()
+    {
+        // The log says what its owner did; a visitor of the link does nothing to the diary.
+        var owner = AddUser();
+        var share = await _shareService.SetEnabledAsync(owner, true, Ct);
+        _log.Entries.Clear();
+
+        Assert.NotNull(await _shareService.GetSharedDiaryAsync(share.Token, 1, 20, Ct));
 
         Assert.Empty(_log.Entries);
     }

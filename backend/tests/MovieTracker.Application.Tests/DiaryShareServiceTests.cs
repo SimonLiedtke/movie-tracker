@@ -16,6 +16,7 @@ public sealed class DiaryShareServiceTests
     private readonly FakeUserRepository _users = new();
     private readonly FakeDiaryRepository _diary;
     private readonly FakeDiaryShareRepository _shares;
+    private readonly FakeActivityLogRepository _log = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly TestClock _clock = new(Start);
     private readonly DiaryShareService _service;
@@ -25,7 +26,7 @@ public sealed class DiaryShareServiceTests
     {
         _diary = new FakeDiaryRepository(_movies);
         _shares = new FakeDiaryShareRepository(_users);
-        _service = new DiaryShareService(_shares, _diary, _movies, _unitOfWork, _clock);
+        _service = new DiaryShareService(_shares, _diary, _movies, _log, _unitOfWork, _clock);
         _alice = AddUser("alice", "Alice");
     }
 

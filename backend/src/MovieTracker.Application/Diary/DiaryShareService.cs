@@ -1,4 +1,6 @@
+using MovieTracker.Application.Activity;
 using MovieTracker.Application.Movies;
+using MovieTracker.Domain.Activity;
 using MovieTracker.Domain.Diary;
 
 namespace MovieTracker.Application.Diary;
@@ -6,11 +8,13 @@ namespace MovieTracker.Application.Diary;
 /// <summary>
 /// Sharing a whole diary by link. The owner turns the link on and off, which keeps its token, and can give it a new
 /// token; a visitor of the link reads that diary, and nothing else, without signing in.
+/// Every change to a share goes into the activity log, in the same save as the change itself.
 /// </summary>
 public sealed class DiaryShareService(
     IDiaryShareRepository shares,
     IDiaryRepository diary,
     IMovieRepository movies,
+    IActivityLogRepository activityLog,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
@@ -31,10 +35,18 @@ public sealed class DiaryShareService(
             share = new DiaryShare(userId, now);
             share.SetEnabled(enabled, now);
             shares.Add(share);
+
+            // Creating a share in order to share starts the sharing. One created already turned off never shared
+            // anything, so nothing happened that is worth a line in the log.
+            if (enabled)
+            {
+                Log(userId, ActivityType.DiaryShareEnabled, now);
+            }
         }
-        else
+        else if (share.SetEnabled(enabled, now))
         {
-            share.SetEnabled(enabled, now);
+            // Turning the share into the state it already has changes nothing, so there is nothing to log.
+            Log(userId, enabled ? ActivityType.DiaryShareEnabled : ActivityType.DiaryShareDisabled, now);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -51,12 +63,15 @@ public sealed class DiaryShareService(
         var share = await shares.FindByUserAsync(userId, cancellationToken);
         if (share is null)
         {
+            // No link was handed out yet, so none is replaced: this starts the sharing, like enabling it.
             share = new DiaryShare(userId, now);
             shares.Add(share);
+            Log(userId, ActivityType.DiaryShareEnabled, now);
         }
         else
         {
             share.Regenerate(now);
+            Log(userId, ActivityType.DiaryShareLinkReplaced, now);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -97,6 +112,10 @@ public sealed class DiaryShareService(
 
         return await movies.GetPosterAsync(owner.UserId, movieId, cancellationToken);
     }
+
+    /// <summary>A share is not about one movie, so its line of the log names none.</summary>
+    private void Log(Guid userId, ActivityType type, DateTimeOffset now) =>
+        activityLog.Add(ActivityLogEntry.General(userId, type, now));
 
     private async Task<SharedDiaryOwner?> FindOwnerAsync(string? token, CancellationToken cancellationToken) =>
         ShareToken.Normalize(token) is { } normalized
