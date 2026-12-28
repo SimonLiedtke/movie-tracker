@@ -155,12 +155,34 @@ error.
 - Averages are in half stars, like every rating of the API, and are over the rated viewings only. `runtimeMinutes`
   and `releaseDate` are optional and manually added movies often have neither, so the hours and the runtime bands
   come with `viewingsWithKnownRuntime`, movies without a genre are counted in `viewingsWithoutGenre` and ones
-  without a release date in `viewingsWithoutReleaseDate`, instead of being dropped from their breakdown. The page says what each number is based on rather than presenting a partial sum as
-  the whole truth.
+  without a release date in `viewingsWithoutReleaseDate`, instead of being dropped from their breakdown. The page
+  says what each number is based on rather than presenting a partial sum as the whole truth.
+- Each of those counts says how many viewings a part of the statistics leaves out, but not which. The diary
+  answers that: `/diary?missing=releaseDate` (also `runtime` and `genre`, see [Diary filters](#diary-filters))
+  lists exactly those viewings, and the statistics page links to them, so a gap can be found and filled instead
+  of only counted.
 - The counting happens in `StatisticsService` from one row per viewing, not in SQL. A personal diary is small
   enough that one testable place for the arithmetic is the better trade; if that ever stops being true, the
   counting moves behind the same `IStatisticsRepository`.
 - The frontends draw the bars with CSS, so there is no charting library in any of the three.
+
+## Diary filters
+
+The diary page (`/diary`, `GET /api/diary-entries`) narrows the list by several things at once; every filter is in
+the URL, so a filtered diary can be bookmarked and shared.
+
+- **When**: `?from=` and `?to=`, both inclusive. The API answers 400 if `from` is after `to`.
+- **Which movie**: `?movieId=`, which is what the movie page links to.
+- **Tags**: `?tag=` (repeatable) with `?tagMatch=any` (the default) or `all`, see [Tags](#tags).
+- **Rating**: `?ratingFrom=` and `?ratingTo=` in half stars, both inclusive. Unrated viewings are left out as soon
+  as either is set, since they cannot be in a range.
+- **What the movie does not say**: `?missing=releaseDate`, `?missing=runtime` or `?missing=genre`. These are the
+  viewings a part of the [statistics](#statistics) has to leave out, so this turns "1 viewing of a movie that does
+  not say when it came out" into which viewing that is. Manually added movies are the usual reason, and the movie
+  can be edited from the entry.
+
+The filters combine, so `?missing=runtime&tag=cinema` is both. An unknown value for `missing` or `tagMatch` is a
+400 rather than being ignored, so a typo in a hand-written URL does not quietly return everything.
 
 ## Tags
 

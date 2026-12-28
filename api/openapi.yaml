@@ -325,6 +325,15 @@ paths:
           in: query
           description: Only entries rated at most this (half stars, inclusive). Must not be less than `ratingFrom`.
           schema: { type: integer, format: int32, minimum: 1, maximum: 10 }
+        - name: missing
+          in: query
+          description: |
+            Only entries whose movie does not say when it came out, how long it is or what genre it is - which is
+            what leaves those viewings out of the decades, the hours and runtime bands, and the genres of the
+            statistics. Answers which movies those are, so they can be completed.
+          schema:
+            type: string
+            enum: [releaseDate, runtime, genre]
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
