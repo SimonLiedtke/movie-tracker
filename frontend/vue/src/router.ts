@@ -10,6 +10,7 @@ import {
   movieDetailProps,
   movieFormProps,
   movieListProps,
+  sharedDiaryProps,
   watchlistProps,
 } from './route-props';
 
@@ -70,6 +71,12 @@ export function createAppRouter(auth: Auth, history: RouterHistory): Router {
       props: diaryEntryFormProps,
     },
     {
+      path: '/diary/share',
+      name: 'diary-share',
+      meta: { title: 'Share your diary · Movie Tracker' },
+      component: () => import('./features/diary/DiaryShare.vue'),
+    },
+    {
       path: '/diary/:id/edit',
       name: 'diary-edit',
       meta: { title: 'Edit diary entry · Movie Tracker' },
@@ -110,7 +117,15 @@ export function createAppRouter(auth: Auth, history: RouterHistory): Router {
         component: () => import('./features/login/Login.vue'),
         props: loginProps,
       },
-      // Every page requires a session, except the sign-in page.
+      {
+        // A share link needs no session: whoever has it reads that diary, and nothing else.
+        path: '/shared/diary/:token',
+        name: 'shared-diary',
+        meta: { title: 'Shared diary · Movie Tracker' },
+        component: () => import('./features/shared-diary/SharedDiary.vue'),
+        props: sharedDiaryProps,
+      },
+      // Every page requires a session, except the sign-in page and a shared diary.
       ...pages.map((page): RouteRecordRaw => ({ ...page, beforeEnter: authGuard })),
       { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
