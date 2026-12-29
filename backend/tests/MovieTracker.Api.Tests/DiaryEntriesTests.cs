@@ -244,6 +244,24 @@ public sealed class DiaryEntriesTests(ApiFactory factory) : ApiTestBase(factory)
         Assert.Contains("missing", problem.Errors.Keys);
     }
 
+    [Theory]
+    [InlineData("untagged=true", new[] { "2026-10-03", "2026-10-01" })]
+    [InlineData("untagged=false", new[] { "2026-10-03", "2026-10-02", "2026-10-01" })]
+    [InlineData("untagged=true&from=2026-10-02", new[] { "2026-10-03" })]
+    [InlineData("untagged=true&tag=cinema", new string[0])]
+    public async Task List_filters_by_entries_without_tags(string query, string[] expected)
+    {
+        var movie = await CreateMovieAsync("Alien");
+        await CreateDiaryEntryAsync(movie.Id, watchedOn: "2026-10-01");
+        await CreateDiaryEntryAsync(movie.Id, watchedOn: "2026-10-02", tags: ["cinema"]);
+        await CreateDiaryEntryAsync(movie.Id, watchedOn: "2026-10-03", tags: []);
+
+        var result = await GetAsync<PagedResponse<DiaryEntryResponse>>($"/api/diary-entries?{query}");
+
+        Assert.Equal(expected.Select(DateOnly.Parse), result.Items.Select(entry => entry.WatchedOn));
+        Assert.Equal(expected.Length, result.TotalCount);
+    }
+
     [Fact]
     public async Task List_rejects_a_rating_range_that_ends_before_it_starts()
     {

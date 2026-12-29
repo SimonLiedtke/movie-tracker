@@ -283,6 +283,65 @@ describe('DiaryList', () => {
     });
   });
 
+  describe('entries without tags', () => {
+    it('asks the API for them from the URL', async () => {
+      const { page } = await openWith(
+        ENTRIES,
+        '/diary?untagged=true',
+        'untagged=true&page=1&pageSize=25',
+      );
+
+      expect(page.get<HTMLInputElement>('#untagged').element.checked).toBe(true);
+    });
+
+    it.each(['untagged=true', 'missing=genre'])(
+      'says so when nothing matches %s',
+      async (filter) => {
+        const { page } = await openWith([], `/diary?${filter}`, `${filter}&page=1&pageSize=25`);
+
+        expect(text(page)).toContain('No diary entries for this filter.');
+      },
+    );
+
+    it('replaces the selected tags and goes back to the first page when ticked', async () => {
+      const { page, router } = await openWith(
+        ENTRIES,
+        '/diary?tag=cinema&tagMatch=all&page=3',
+        'tag=cinema&page=3&pageSize=25&tagMatch=all',
+        ['cinema'],
+      );
+
+      await page.get('#untagged').setValue(true);
+      await flushPromises();
+      expect(router.currentRoute.value.query).toEqual({ untagged: 'true' });
+      diaryRequest('untagged=true&page=1&pageSize=25').flush(paged(ENTRIES));
+      await flushPromises();
+
+      await page.get('#untagged').setValue(false);
+      await flushPromises();
+      expect(router.currentRoute.value.query).toEqual({});
+      diaryRequest('page=1&pageSize=25').flush(paged(ENTRIES));
+      await flushPromises();
+    });
+
+    it('is turned off by selecting a tag', async () => {
+      const { page, router } = await openWith(
+        ENTRIES,
+        '/diary?untagged=true',
+        'untagged=true&page=1&pageSize=25',
+        ['cinema'],
+      );
+
+      await page.get('[aria-labelledby=tag-filter-label] button').trigger('click');
+      await flushPromises();
+
+      expect(router.currentRoute.value.query).toEqual({ tag: ['cinema'] });
+      diaryRequest('tag=cinema&page=1&pageSize=25').flush(paged(ENTRIES));
+      await flushPromises();
+      expect(page.get<HTMLInputElement>('#untagged').element.checked).toBe(false);
+    });
+  });
+
   describe('rating', () => {
     it('filters by the rating range in the URL and says so when nothing matches', async () => {
       const { page } = await openWith(

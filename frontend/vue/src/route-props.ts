@@ -31,7 +31,7 @@ export const movieFormProps = (route: RouteLocationNormalized) => ({
   next: queryString(route.query['next']),
 });
 
-/** The filters (period, tag, rating) and page of the diary. */
+/** The filters (period, tag, rating, what is missing) and page of the diary. */
 export const diaryListProps = (route: RouteLocationNormalized) => ({
   from: queryString(route.query['from']),
   to: queryString(route.query['to']),
@@ -40,6 +40,7 @@ export const diaryListProps = (route: RouteLocationNormalized) => ({
   ratingFrom: queryString(route.query['ratingFrom']),
   ratingTo: queryString(route.query['ratingTo']),
   missing: queryString(route.query['missing']),
+  untagged: queryString(route.query['untagged']),
   page: queryString(route.query['page']),
 });
 

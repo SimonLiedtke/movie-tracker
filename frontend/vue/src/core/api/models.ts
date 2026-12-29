@@ -120,6 +120,8 @@ export interface DiaryQuery {
   ratingTo?: number;
   /** Only entries whose movie does not say this. */
   missing?: MissingMovieData;
+  /** Only entries without any tags. Together with `tag`, nothing matches. */
+  untagged?: boolean;
   page?: number;
   pageSize?: number;
 }

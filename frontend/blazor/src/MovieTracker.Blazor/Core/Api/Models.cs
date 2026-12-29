@@ -125,6 +125,7 @@ public sealed record DiaryEntryRequest(
 /// <param name="Tag">Only entries with these tags (case does not matter), see <paramref name="TagMatch"/>.</param>
 /// <param name="RatingFrom">Only entries rated at least this, in half stars (1-10). Unrated entries do not match.</param>
 /// <param name="RatingTo">Only entries rated at most this, in half stars (1-10). Unrated entries do not match.</param>
+/// <param name="Untagged">Only entries without any tags. Together with <paramref name="Tag"/>, nothing matches.</param>
 public sealed record DiaryQuery(
     string? From = null,
     string? To = null,
@@ -135,7 +136,8 @@ public sealed record DiaryQuery(
     int? Page = null,
     int? PageSize = null,
     TagMatch? TagMatch = null,
-    string? Missing = null);
+    string? Missing = null,
+    bool Untagged = false);
 
 /// <param name="Tags">Normalized by the server: lower case, alphabetical.</param>
 /// <param name="Genres">The movie's genres, alphabetically.</param>
