@@ -50,6 +50,7 @@ const props = defineProps<{
   ratingFrom?: string;
   ratingTo?: string;
   missing?: string;
+  untagged?: string;
   page?: string;
 }>();
 
@@ -65,6 +66,7 @@ const query = computed<DiaryQuery>(() => ({
   ratingFrom: Number(props.ratingFrom) || undefined,
   ratingTo: Number(props.ratingTo) || undefined,
   missing: parseMissing(props.missing),
+  untagged: props.untagged === 'true' || undefined,
   page: Number(props.page) || 1,
   pageSize: PAGE_SIZE,
 }));
@@ -141,7 +143,8 @@ const hasFilter = computed(
       query.value.tag ||
       query.value.ratingFrom ||
       query.value.ratingTo ||
-      query.value.missing
+      query.value.missing ||
+      query.value.untagged
     ),
 );
 
@@ -159,7 +162,23 @@ function onFilter(key: 'from' | 'to' | 'ratingFrom' | 'ratingTo' | 'missing', va
 
 function onTags(tags: string[]): void {
   router.push({
-    query: mergeQuery(router.currentRoute.value.query, { tag: tags, page: undefined }),
+    query: mergeQuery(router.currentRoute.value.query, {
+      tag: tags,
+      // An entry with a tag is not untagged, so together they would match nothing.
+      untagged: undefined,
+      page: undefined,
+    }),
+  });
+}
+
+function onUntagged(untagged: boolean): void {
+  router.push({
+    query: mergeQuery(
+      router.currentRoute.value.query,
+      untagged
+        ? { untagged: 'true', tag: undefined, tagMatch: undefined, page: undefined }
+        : { untagged: undefined, page: undefined },
+    ),
   });
 }
 
@@ -321,6 +340,15 @@ async function deleteEntry(entry: DiaryEntry): Promise<void> {
       @change="onTags"
       @match-change="onTagMatch"
     />
+    <label class="checkbox">
+      <input
+        id="untagged"
+        type="checkbox"
+        :checked="!!query.untagged"
+        @change="onUntagged(($event.target as HTMLInputElement).checked)"
+      />
+      Only entries without tags
+    </label>
   </div>
 
   <ErrorNotification :error="error" @dismiss="error = null" />
@@ -375,7 +403,10 @@ async function deleteEntry(entry: DiaryEntry): Promise<void> {
     </div>
     <div v-else class="notification">
       No diary entries
-      <template v-if="query.tag || query.ratingFrom || query.ratingTo">for this filter.</template>
+      <template
+        v-if="query.tag || query.ratingFrom || query.ratingTo || query.missing || query.untagged"
+        >for this filter.</template
+      >
       <template v-else-if="query.from || query.to">in this period.</template>
       <template v-else
         >yet. <RouterLink to="/diary/new">Log your first viewing</RouterLink>.</template
