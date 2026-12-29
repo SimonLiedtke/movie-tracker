@@ -229,6 +229,8 @@ export interface WatchlistQuery extends PageQuery {
   tag?: string[];
   /** How the tags are combined. Default: `any`. */
   tagMatch?: TagMatch;
+  /** Only movies that are in the diary already. */
+  watched?: boolean;
 }
 
 export interface User {

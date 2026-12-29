@@ -56,7 +56,7 @@ export const sharedDiaryProps = (route: RouteLocationNormalized) => ({
   page: queryString(route.query['page']),
 });
 
-/** The filters of the watchlist (genre IDs, any or all of them, release period, period added, runtime, title, tag) and its page. */
+/** The filters of the watchlist (genre IDs, any or all of them, release period, period added, runtime, title, tag, already watched) and its page. */
 export const watchlistProps = (route: RouteLocationNormalized) => ({
   genreId: queryStrings(route.query['genreId']),
   genreMatch: queryString(route.query['genreMatch']),
@@ -69,6 +69,7 @@ export const watchlistProps = (route: RouteLocationNormalized) => ({
   search: queryString(route.query['search']),
   tag: queryStrings(route.query['tag']),
   tagMatch: queryString(route.query['tagMatch']),
+  watched: queryString(route.query['watched']),
   page: queryString(route.query['page']),
 });
 

@@ -123,6 +123,49 @@ describe('Watchlist', () => {
     expect(text(page)).toContain('1 movie to watch');
   });
 
+  it('lists only the movies already seen, and all of them again', async () => {
+    const { page, router } = await openWith(
+      [HEAT],
+      '/watchlist?page=2',
+      paged([HEAT], { page: 2, totalCount: 21 }),
+    );
+    const checkbox = page.get<HTMLInputElement>('#watched');
+    expect(checkbox.element.checked).toBe(false);
+
+    await checkbox.setValue(true);
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe('/watchlist?watched=true');
+    listRequest(1, '&watched=true').flush(paged([HEAT], { unfilteredCount: 52 }));
+    await flushPromises();
+    expect(text(page)).toContain('1 of 52 movies to watch that you have already seen');
+
+    await checkbox.setValue(false);
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe('/watchlist');
+    listRequest().flush(paged([HEAT, ALIEN]));
+    await flushPromises();
+    expect(text(page)).toContain('2 movies to watch');
+  });
+
+  it('takes "already seen" from the URL, and clears it with the rest of the filter', async () => {
+    const { page, router } = await openWith(
+      [],
+      '/watchlist?watched=true',
+      paged([]),
+      '&watched=true',
+    );
+    const checkbox = page.get<HTMLInputElement>('#watched');
+    expect(checkbox.element.checked).toBe(true);
+    expect(text(page)).toContain('No movie on your watchlist matches the filter.');
+
+    await buttonOf(page, 'Clear filter').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe('/watchlist');
+    listRequest().flush(paged([HEAT]));
+    await flushPromises();
+    expect(checkbox.element.checked).toBe(false);
+  });
+
   it('says when the watchlist is empty', async () => {
     const { page } = await openWith([]);
 
