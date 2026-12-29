@@ -278,19 +278,20 @@ public sealed class StatisticsServiceTests
     }
 
     [Fact]
-    public async Task Only_the_most_used_tags_are_listed()
+    public async Task Every_tag_is_listed_the_most_used_first_and_equally_used_ones_alphabetically()
     {
-        // A diary can carry hundreds of tags; the page shows the ones that say something about a habit.
+        // A tag that was used only once must not be missing: the user would think that it was not saved.
         var viewings = Enumerable
-            .Range(1, StatisticsService.TopTags + 5)
+            .Range(1, 15)
             .SelectMany(number => Enumerable.Repeat(Viewing(tags: [$"tag-{number:00}"]), number))
+            .Append(Viewing(tags: ["another"]))
             .ToArray();
 
         var statistics = await GetAsync(viewings);
 
-        Assert.Equal(StatisticsService.TopTags, statistics.Tags.Count);
+        Assert.Equal(16, statistics.Tags.Count);
         Assert.Equal("tag-15", statistics.Tags[0].Tag);
-        Assert.DoesNotContain(statistics.Tags, tag => tag.Tag == "tag-01");
+        Assert.Equal(["another", "tag-01"], statistics.Tags.TakeLast(2).Select(tag => tag.Tag));
     }
 
     [Fact]

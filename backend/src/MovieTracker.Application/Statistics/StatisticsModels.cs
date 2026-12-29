@@ -24,7 +24,7 @@ namespace MovieTracker.Application.Statistics;
 /// How long the watched movies are, in fixed bands, shortest first. Only the viewings of movies that say how long
 /// they are, which <see cref="ViewingTotals.ViewingsWithKnownRuntime"/> counts.
 /// </param>
-/// <param name="Tags">The most used tags of the viewings, most used first.</param>
+/// <param name="Tags">All tags of the viewings, most used first.</param>
 public sealed record StatisticsView(
     ViewingTotals Totals,
     IReadOnlyList<MonthlyViewings> ViewingsPerMonth,
