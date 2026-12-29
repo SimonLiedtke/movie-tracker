@@ -187,9 +187,9 @@
 
         <h2 class="title is-5">Tags</h2>
         <div class="box" data-test="tags">
-            @foreach (var tag in data.Tags)
+            @foreach (var tag in showAllTags ? data.Tags : data.Tags.Take(TopTags))
             {
-                <div class="mb-3">
+                <div class="mb-3" @key="tag.Tag">
                     <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
                         <span>@tag.Tag</span>
                         <span>@tag.Viewings · @Stars(tag.AverageRating)</span>
@@ -198,6 +198,13 @@
                         @tag.Viewings
                     </progress>
                 </div>
+            }
+            @if (data.Tags.Count > TopTags)
+            {
+                <button type="button" class="button is-small" aria-expanded="@(showAllTags ? "true" : "false")"
+                        @onclick="() => showAllTags = !showAllTags">
+                    @(showAllTags ? $"Show top {TopTags}" : $"Show all {data.Tags.Count} tags")
+                </button>
             }
             @if (data.Tags.Count == 0)
             {
@@ -208,6 +215,10 @@
 }
 
 @code {
+    /// <summary>How many tags are shown at first: enough to see a habit, few enough to read.</summary>
+    private const int TopTags = 10;
+
+    private bool showAllTags;
     private StatisticsData? statistics;
     private bool loading = true;
     private ApiError? error;
