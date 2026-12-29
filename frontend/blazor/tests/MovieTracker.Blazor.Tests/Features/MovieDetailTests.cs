@@ -70,7 +70,7 @@ public class MovieDetailTests : AppTest
 
         var rows = app.FindAll("tbody tr");
         Assert.Equal(2, rows.Count);
-        Assert.Contains("2026-11-07", rows[0].TextContent);
+        Assert.Contains("Sat 2026-11-07", rows[0].TextContent);
         Assert.Contains("↻", rows[0].TextContent);
         Assert.Contains("♥", rows[0].TextContent);
         Assert.Contains("★★★★", rows[0].TextContent);

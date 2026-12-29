@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { useApi } from '../../core/api/api';
 import { toApiError, type ApiError } from '../../core/api/api-error';
 import type { DiaryEntry, Movie } from '../../core/api/models';
-import { yearOf } from '../../shared/dates';
+import { formatIsoWithWeekday, yearOf } from '../../shared/dates';
 import ErrorNotification from '../../shared/ErrorNotification.vue';
 import Poster from '../../shared/Poster.vue';
 import Rating from '../../shared/Rating.vue';
@@ -217,7 +217,7 @@ async function run(request: Promise<unknown>, onSuccess: () => unknown): Promise
         <tbody>
           <tr v-for="entry in entries" :key="entry.id">
             <td class="is-nowrap">
-              {{ entry.watchedOn }}
+              {{ formatIsoWithWeekday(entry.watchedOn) }}
               <span v-if="entry.isRewatch" class="tag is-light ml-1" title="Rewatch">↻</span>
               <span v-if="entry.liked" class="has-text-danger ml-1" title="Liked">♥</span>
             </td>

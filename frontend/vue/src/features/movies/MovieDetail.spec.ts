@@ -157,12 +157,12 @@ describe('MovieDetail', () => {
     const rows = page.findAll('tbody tr');
     expect(rows).toHaveLength(2);
     expect(rows[0].findAll('td').map((cell) => cell.text().replace(/\s+/g, ' '))).toEqual([
-      '2026-11-01 ↻♥',
+      'Sun 2026-11-01 ↻♥',
       '★★★★½',
       'Still scary.',
       'Edit Delete',
     ]);
-    expect(rows[1].findAll('td')[0].text()).toBe('2026-10-01');
+    expect(rows[1].findAll('td')[0].text()).toBe('Thu 2026-10-01');
     expect(rows[0].get('a').attributes('href')).toBe('/diary/e1/edit');
   });
 

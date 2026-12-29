@@ -133,7 +133,7 @@
           @for (entry of entries(); track entry.id) {
             <tr>
               <td class="is-nowrap">
-                {{ entry.watchedOn }}
+                {{ formatIsoWithWeekday(entry.watchedOn) }}
                 @if (entry.isRewatch) {
                   <span class="tag is-light ml-1" title="Rewatch">↻</span>
                 }

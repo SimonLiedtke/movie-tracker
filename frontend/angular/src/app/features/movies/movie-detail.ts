@@ -4,7 +4,7 @@ import { Observable, forkJoin } from 'rxjs';
 import { DiaryApi, MoviesApi, WatchlistApi } from '../../core/api/api';
 import { ApiError, toApiError } from '../../core/api/api-error';
 import { DiaryEntry, Movie } from '../../core/api/models';
-import { yearOf } from '../../shared/dates';
+import { formatIsoWithWeekday, yearOf } from '../../shared/dates';
 import { ErrorNotification } from '../../shared/error-notification';
 import { Poster } from '../../shared/poster';
 import { Rating } from '../../shared/rating';
@@ -24,6 +24,7 @@ export class MovieDetail {
   /** Route parameter. */
   readonly id = input.required<string>();
 
+  protected readonly formatIsoWithWeekday = formatIsoWithWeekday;
   protected readonly yearOf = yearOf;
   protected readonly movie = signal<Movie | null>(null);
   protected readonly entries = signal<DiaryEntry[]>([]);

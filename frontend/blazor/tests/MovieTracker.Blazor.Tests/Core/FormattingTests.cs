@@ -41,6 +41,7 @@ public class FormattingTests
         Assert.Equal("2026-11", Dates.MonthOf(date));
         Assert.Equal("November 2026", Dates.FormatMonth(date));
         Assert.Equal("Sat 7", Dates.FormatDay(date));
+        Assert.Equal("Sat 2026-11-07", Dates.FormatIsoWithWeekday(date));
         Assert.Equal("November 7, 2026", Dates.FormatDate(date));
         Assert.Equal("1999", Dates.YearOf(new DateOnly(1999, 1, 1)));
         Assert.Equal("", Dates.YearOf(null));

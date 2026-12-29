@@ -3,6 +3,7 @@ import {
   formatDate,
   formatDateTime,
   formatDay,
+  formatIsoWithWeekday,
   formatMonth,
   monthOf,
   todayIso,
@@ -23,6 +24,10 @@ describe('date formatting', () => {
 
   it('formats the day with its weekday', () => {
     expect(formatDay('2026-11-07')).toBe('Sat 7');
+  });
+
+  it('formats an ISO date with its weekday', () => {
+    expect(formatIsoWithWeekday('2026-11-07')).toBe('Sat 2026-11-07');
   });
 
   it('formats a full date', () => {

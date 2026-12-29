@@ -29,6 +29,12 @@ export function formatDay(date: string): string {
   return `${weekday} ${parsed.getDate()}`;
 }
 
+/** An ISO date with its weekday, e.g. "Sat 2026-11-07". */
+export function formatIsoWithWeekday(date: string): string {
+  const weekday = parseIso(date).toLocaleDateString('en-US', { weekday: 'short' });
+  return `${weekday} ${date}`;
+}
+
 /** A full, human-friendly date, e.g. "November 7, 2026". */
 export function formatDate(date: string): string {
   return parseIso(date).toLocaleDateString('en-US', {
