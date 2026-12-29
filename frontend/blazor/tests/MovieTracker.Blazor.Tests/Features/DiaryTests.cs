@@ -184,6 +184,42 @@ public class DiaryListTests : AppTest
     }
 
     [Fact]
+    public async Task The_request_asks_for_entries_without_tags()
+    {
+        var app = await OpenAsync("/diary?untagged=true");
+
+        Assert.Equal(
+            "?untagged=true&page=1&pageSize=25",
+            Backend.Last(HttpMethod.Get, "/api/diary-entries").Query);
+        Assert.True(app.Find("#untagged").HasAttribute("checked"));
+    }
+
+    [Fact]
+    public async Task Ticking_entries_without_tags_replaces_the_selected_tags_and_starts_at_the_first_page()
+    {
+        var app = await OpenAsync("/diary?tag=cinema&tagMatch=all&page=2");
+        Assert.False(app.Find("#untagged").HasAttribute("checked"));
+
+        app.Find("#untagged").Change(true);
+        Assert.Equal("/diary?untagged=true", CurrentUrl);
+
+        app.Find("#untagged").Change(false);
+        Assert.Equal("/diary", CurrentUrl);
+    }
+
+    [Fact]
+    public async Task Selecting_a_tag_turns_off_the_filter_for_entries_without_tags()
+    {
+        var app = await OpenAsync("/diary?untagged=true");
+        app.WaitForAssertion(() => Assert.NotEmpty(TagButtons(app)));
+
+        TagButton(app, "cinema").Click();
+
+        Assert.Equal("/diary?tag=cinema", CurrentUrl);
+        Assert.False(app.Find("#untagged").HasAttribute("checked"));
+    }
+
+    [Fact]
     public async Task The_rating_range_cannot_be_reversed()
     {
         var app = await OpenAsync("/diary?ratingFrom=4&ratingTo=8");
@@ -236,6 +272,8 @@ public class DiaryListTests : AppTest
     [InlineData("/diary", "No diary entries yet. Log your first viewing.")]
     [InlineData("/diary?tag=x", "No diary entries for this filter.")]
     [InlineData("/diary?ratingFrom=3", "No diary entries for this filter.")]
+    [InlineData("/diary?missing=genre", "No diary entries for this filter.")]
+    [InlineData("/diary?untagged=true", "No diary entries for this filter.")]
     [InlineData("/diary?from=2026-01-01", "No diary entries in this period.")]
     public async Task An_empty_diary_says_why(string url, string expected)
     {

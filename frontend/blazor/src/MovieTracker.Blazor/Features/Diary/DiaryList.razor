@@ -92,6 +92,10 @@
     </div>
     <TagFilter Available="knownTags" Selected="query.Tag ?? []" OnChange="OnTags"
                Match="query.TagMatch ?? TagMatch.Any" Items="entries" OnMatchChange="OnTagMatch" />
+    <label class="checkbox">
+        <input id="untagged" type="checkbox" checked="@query.Untagged" @onchange="OnUntagged" />
+        Only entries without tags
+    </label>
 </div>
 
 <ErrorNotification Error="error" OnDismiss="() => error = null" />
@@ -166,7 +170,8 @@
     {
         <div class="notification">
             No diary entries
-            @if (query.Tag is not null || query.RatingFrom is not null || query.RatingTo is not null)
+            @if (query.Tag is not null || query.RatingFrom is not null || query.RatingTo is not null
+                || query.Missing is not null || query.Untagged)
             {
                 <text> for this filter.</text>
             }
@@ -208,6 +213,8 @@ else if (loading)
 
     [SupplyParameterFromQuery(Name = "missing")] public string? Missing { get; set; }
 
+    [SupplyParameterFromQuery(Name = "untagged")] public string? UntaggedText { get; set; }
+
     [SupplyParameterFromQuery(Name = "page")] public string? PageText { get; set; }
 
     private DiaryQuery query = new();
@@ -229,7 +236,8 @@ else if (loading)
     /// <summary>Whether a filter other than the page is set.</summary>
     private bool HasFilter =>
         query.From is not null || query.To is not null || query.Tag is not null
-        || query.RatingFrom is not null || query.RatingTo is not null || query.Missing is not null;
+        || query.RatingFrom is not null || query.RatingTo is not null || query.Missing is not null
+        || query.Untagged;
 
     protected override void OnInitialized() => _ = LoadKnownTagsAsync();
 
@@ -256,6 +264,7 @@ else if (loading)
             RatingFrom: Parse.Number(RatingFrom),
             RatingTo: Parse.Number(RatingTo),
             Missing: MissingFilter.Parse(Missing),
+            Untagged: UntaggedText == "true",
             Page: Parse.Page(PageText),
             PageSize: PageSize);
 
@@ -343,7 +352,21 @@ else if (loading)
 
     private void OnMissing(ChangeEventArgs args) => OnFilter("missing", args.Value?.ToString());
 
-    private void OnTags(IReadOnlyList<string> tags) => Navigation.NavigateWith(("tag", tags), ("page", null));
+    private void OnTags(IReadOnlyList<string> tags) =>
+        // An entry with a tag is not untagged, so together they would match nothing.
+        Navigation.NavigateWith(("tag", tags), ("untagged", null), ("page", null));
+
+    private void OnUntagged(ChangeEventArgs args)
+    {
+        if (args.Value is true)
+        {
+            Navigation.NavigateWith(("untagged", true), ("tag", null), ("tagMatch", null), ("page", null));
+        }
+        else
+        {
+            Navigation.NavigateWith(("untagged", null), ("page", null));
+        }
+    }
 
     private void OnTagMatch(TagMatch match) =>
         // "any" is the default, so it needs no parameter.

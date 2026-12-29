@@ -109,6 +109,7 @@ public sealed class DiaryApi(ApiClient client)
                 ("ratingFrom", query.RatingFrom),
                 ("ratingTo", query.RatingTo),
                 ("missing", query.Missing),
+                ("untagged", query.Untagged ? true : null),
                 ("page", query.Page),
                 ("pageSize", query.PageSize)),
             ApiJson.Default.PagedResponseDiaryEntry);
