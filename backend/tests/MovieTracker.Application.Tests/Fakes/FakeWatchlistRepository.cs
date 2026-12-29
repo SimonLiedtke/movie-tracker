@@ -61,8 +61,9 @@ public sealed class FakeWatchlistRepository(FakeMovieRepository movies) : IWatch
             || (movie.OriginalTitle?.Contains(filter.Search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false);
         var tagMatches = filter.Tags is null or { Count: 0 }
                 || (filter.TagMatch == TagMatch.All ? filter.Tags.All(item.Tags.Contains) : item.Tags.Any(filter.Tags.Contains));
+        var watchedMatches = !filter.Watched || movies.MoviesInDiary.Contains(movie.Id);
         return searchMatches && tagMatches && genresMatch && releasedFromMatches && releasedToMatches && addedFromMatches && addedToMatches
-            && runtimeFromMatches && runtimeToMatches;
+            && runtimeFromMatches && runtimeToMatches && watchedMatches;
     }
 
     private WatchlistItem? Own(Guid userId, Guid movieId) =>

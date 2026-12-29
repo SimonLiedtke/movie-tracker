@@ -24,6 +24,7 @@ public sealed class WatchlistController(WatchlistService watchlist) : Controller
     /// long (both ends included); movies without a runtime are left out. With <paramref name="search"/>, only movies
     /// whose title or original title contains the text. With <paramref name="tag"/> (repeatable), only items with any
     /// (<c>tagMatch=any</c>, the default) or all (<c>tagMatch=all</c>) of these tags (case does not matter).
+    /// With <paramref name="watched"/>, only movies that are in the user's diary already, e.g. to pick a rewatch.
     /// </summary>
     [HttpGet(Name = "listWatchlist")]
     [ProducesResponseType<WatchlistPageResponse>(StatusCodes.Status200OK)]
@@ -40,6 +41,7 @@ public sealed class WatchlistController(WatchlistService watchlist) : Controller
         [FromQuery, StringLength(200)] string? search = null,
         [FromQuery, TagFilter] string[]? tag = null,
         [FromQuery, AllowedValues("any", "all")] string tagMatch = "any",
+        [FromQuery] bool watched = false,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
         [FromQuery, Range(1, 100)] int pageSize = 20,
         CancellationToken cancellationToken = default)
@@ -73,7 +75,8 @@ public sealed class WatchlistController(WatchlistService watchlist) : Controller
             runtimeTo,
             search,
             TagList.Normalize(tag),
-            tagMatch == "all" ? TagMatch.All : TagMatch.Any);
+            tagMatch == "all" ? TagMatch.All : TagMatch.Any,
+            watched);
         var result = await watchlist.ListAsync(User.GetUserId(), filter, page, pageSize, cancellationToken);
         return result.ToResponse();
     }

@@ -569,6 +569,48 @@ public sealed class WatchlistTests(ApiFactory factory) : ApiTestBase(factory)
         Assert.Contains("search", problem.Errors.Keys);
     }
 
+    /// <summary>Alien (from TMDB, so shared by all users) is watched twice, Heat is not.</summary>
+    private async Task PutWatchedAndUnwatchedMoviesOnTheWatchlistAsync()
+    {
+        // Logging a viewing takes the movie off the watchlist, so what is on it and watched was put on it afterwards.
+        var alien = await ImportTmdbMovieAsync();
+        await CreateDiaryEntryAsync(alien.Id, watchedOn: "2026-10-01");
+        await CreateDiaryEntryAsync(alien.Id, watchedOn: "2026-10-02");
+        var heat = await CreateMovieAsync("Heat", genreIds: [Drama]);
+
+        foreach (var movie in new[] { alien, heat })
+        {
+            await Client.PutAsJsonAsync($"/api/watchlist/{movie.Id}", new { }, Ct);
+        }
+    }
+
+    [Theory]
+    [InlineData("watched=true", new[] { "Alien" })]
+    [InlineData("watched=false", new[] { "Alien", "Heat" })]
+    [InlineData("watched=true&search=heat", new string[0])]
+    public async Task List_with_watched_returns_the_movies_that_are_in_the_diary(string query, string[] expected)
+    {
+        await PutWatchedAndUnwatchedMoviesOnTheWatchlistAsync();
+
+        var result = await GetAsync<WatchlistPageResponse>($"/api/watchlist?{query}");
+
+        Assert.Equal(expected, result.Items.Select(item => item.Movie.Title).Order());
+        Assert.Equal((expected.Length, 2), (result.TotalCount, result.UnfilteredCount));
+    }
+
+    [Fact]
+    public async Task List_with_watched_does_not_count_the_viewings_of_other_users()
+    {
+        // The same TMDB movie on both watchlists, but only the default user has watched it.
+        await PutWatchedAndUnwatchedMoviesOnTheWatchlistAsync();
+        var alien = await ImportTmdbMovieAsync(client: Bob);
+        await Bob.PutAsJsonAsync($"/api/watchlist/{alien.Id}", new { }, Ct);
+
+        var result = await Bob.GetFromJsonAsync<WatchlistPageResponse>("/api/watchlist?watched=true", Ct);
+
+        Assert.Equal((0, 1), (result!.TotalCount, result.UnfilteredCount));
+    }
+
     [Fact]
     public async Task List_rejects_a_release_period_that_ends_before_it_starts()
     {
