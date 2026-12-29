@@ -324,6 +324,39 @@ describe('Watchlist genre filter', () => {
     );
   });
 
+  describe('already seen filter', () => {
+    const checkbox = () => page().querySelector<HTMLInputElement>('#watched')!;
+
+    it('lists only the movies already seen, and all of them again', async () => {
+      await open('/watchlist?page=2', '', paged([ALIEN], { page: 2, totalCount: 21 }));
+      expect(checkbox().checked).toBe(false);
+
+      await click(
+        checkbox(),
+        '/watchlist?watched=true',
+        '&watched=true',
+        paged([ALIEN], { unfilteredCount: 52 }),
+      );
+      expect(checkbox().checked).toBe(true);
+      expect(text()).toContain('1 of 52 movies to watch that you have already seen');
+
+      await click(checkbox(), '/watchlist', '', paged([ALIEN, HEAT]));
+      expect(checkbox().checked).toBe(false);
+    });
+
+    it('is taken from the URL, and cleared with the rest of the filter', async () => {
+      await open('/watchlist?watched=true', '&watched=true', paged([]));
+      expect(checkbox().checked).toBe(true);
+      expect(text()).toContain('No movie on your watchlist matches the filter.');
+
+      const clear = Array.from(page().querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => b.textContent!.trim() === 'Clear filter',
+      )!;
+      await click(clear, '/watchlist', '', paged([HEAT]));
+      expect(checkbox().checked).toBe(false);
+    });
+  });
+
   describe('runtime and date filters', () => {
     const input = (
       id:

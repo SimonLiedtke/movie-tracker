@@ -176,6 +176,7 @@ export class WatchlistApi {
     search,
     tag,
     tagMatch,
+    watched,
     ...paging
   }: WatchlistQuery = {}): Observable<WatchlistPage> {
     const filtered = genreIds !== undefined && genreIds.length > 0;
@@ -193,6 +194,7 @@ export class WatchlistApi {
         search: search?.trim(),
         tag,
         tagMatch: tag?.length ? tagMatch : undefined,
+        watched,
       }),
     });
   }

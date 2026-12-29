@@ -34,6 +34,17 @@
     (matchChange)="setTagMatch($event)"
   />
   <div class="field">
+    <label class="checkbox">
+      <input
+        id="watched"
+        type="checkbox"
+        [checked]="!!query().watched"
+        (change)="onWatched($any($event.target).checked)"
+      />
+      Only movies I have already seen
+    </label>
+  </div>
+  <div class="field">
     <label class="label" id="genre-label">Genres</label>
     <div class="buttons are-small" role="group" aria-labelledby="genre-label">
       @for (genre of genres(); track genre.id) {

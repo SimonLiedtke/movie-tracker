@@ -123,6 +123,7 @@ function parseQuery(params: ParamMap): WatchlistQuery {
     search: params.get('search')?.trim() ? params.get('search')! : undefined,
     tag: filterTags(params.getAll('tag')),
     tagMatch: params.get('tagMatch') === 'all' ? 'all' : undefined,
+    watched: params.get('watched') === 'true' || undefined,
     page: Number(params.get('page')) || 1,
     pageSize: PAGE_SIZE,
   };
@@ -181,8 +182,17 @@ export class Watchlist {
   });
   private readonly hasGenres = computed(() => (this.query().genreIds?.length ?? 0) > 0);
   protected readonly filtered = computed(() => {
-    const { releasedFrom, releasedTo, addedFrom, addedTo, runtimeFrom, runtimeTo, search, tag } =
-      this.query();
+    const {
+      releasedFrom,
+      releasedTo,
+      addedFrom,
+      addedTo,
+      runtimeFrom,
+      runtimeTo,
+      search,
+      tag,
+      watched,
+    } = this.query();
     return (
       this.hasGenres() ||
       !!(
@@ -193,7 +203,8 @@ export class Watchlist {
         runtimeFrom ||
         runtimeTo ||
         search ||
-        tag
+        tag ||
+        watched
       )
     );
   });
@@ -210,11 +221,13 @@ export class Watchlist {
       search,
       tag,
       tagMatch,
+      watched,
     } = this.query();
     const genreText = this.hasGenres()
       ? `with ${genreMatch === 'all' ? 'all' : 'any'} of the selected genres`
       : undefined;
     return [
+      watched ? 'that you have already seen' : undefined,
       search ? `matching "${search.trim()}"` : undefined,
       tag
         ? `tagged ${tag.map((t) => `"${t}"`).join(tagMatch === 'all' ? ' and ' : ' or ')}`
@@ -318,6 +331,10 @@ export class Watchlist {
     this.updateFilter({ tagMatch: match === 'all' ? 'all' : undefined });
   }
 
+  protected onWatched(watched: boolean): void {
+    this.updateFilter({ watched: watched || undefined });
+  }
+
   protected onRuntime(key: 'runtimeFrom' | 'runtimeTo', value: string): void {
     this.updateFilter({ [key]: value || undefined });
   }
@@ -355,6 +372,7 @@ export class Watchlist {
       search: undefined,
       tag: undefined,
       tagMatch: undefined,
+      watched: undefined,
     });
   }
 
