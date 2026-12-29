@@ -29,7 +29,7 @@ internal sealed class WatchlistRepository(MovieTrackerDbContext db) : IWatchlist
         Guid userId, WatchlistFilter filter, int page, int pageSize, CancellationToken cancellationToken)
     {
         var own = OwnItems(userId).AsNoTracking();
-        var items = own.Matching(filter);
+        var items = own.Matching(filter, db);
 
         var totalCount = await items.CountAsync(cancellationToken);
         var unfilteredCount = filter.IsEmpty ? totalCount : await own.CountAsync(cancellationToken);

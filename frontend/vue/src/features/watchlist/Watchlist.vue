@@ -54,6 +54,7 @@ const props = defineProps<{
   search?: string;
   tag?: string[];
   tagMatch?: string;
+  watched?: string;
   page?: string;
 }>();
 
@@ -80,6 +81,7 @@ const query = computed<WatchlistQuery>(() => ({
   search: props.search?.trim() ? props.search : undefined,
   tag: filterTags(props.tag),
   tagMatch: props.tagMatch === 'all' ? 'all' : undefined,
+  watched: props.watched === 'true' || undefined,
   page: Number(props.page) || 1,
   pageSize: PAGE_SIZE,
 }));
@@ -94,7 +96,8 @@ const filtered = computed(
     !!query.value.runtimeFrom ||
     !!query.value.runtimeTo ||
     !!query.value.search ||
-    !!query.value.tag,
+    !!query.value.tag ||
+    !!query.value.watched,
 );
 
 /** E.g. "released from May 25, 1979 to November 3, 1989" or "added until ..."; undefined without dates. */
@@ -138,11 +141,13 @@ const filterDescription = computed(() => {
     search,
     tag,
     tagMatch,
+    watched,
   } = query.value;
   const genreText = hasGenres.value
     ? `with ${genreMatch === 'all' ? 'all' : 'any'} of the selected genres`
     : undefined;
   return [
+    watched ? 'that you have already seen' : undefined,
     search ? `matching "${search.trim()}"` : undefined,
     tag
       ? `tagged ${tag.map((t) => `"${t}"`).join(tagMatch === 'all' ? ' and ' : ' or ')}`
@@ -271,6 +276,10 @@ function setTagMatch(match: TagMatch): void {
   updateFilter({ tagMatch: match === 'all' ? 'all' : undefined });
 }
 
+function onWatched(watched: boolean): void {
+  updateFilter({ watched: watched ? 'true' : undefined });
+}
+
 function onRuntime(key: 'runtimeFrom' | 'runtimeTo', value: string): void {
   updateFilter({ [key]: value || undefined });
 }
@@ -305,6 +314,7 @@ function clearFilter(): void {
     search: undefined,
     tag: [],
     tagMatch: undefined,
+    watched: undefined,
   });
 }
 
@@ -447,6 +457,17 @@ async function remove(item: WatchlistItem): Promise<void> {
       @change="onTags"
       @match-change="setTagMatch"
     />
+    <div class="field">
+      <label class="checkbox">
+        <input
+          id="watched"
+          type="checkbox"
+          :checked="!!query.watched"
+          @change="onWatched(($event.target as HTMLInputElement).checked)"
+        />
+        Only movies I have already seen
+      </label>
+    </div>
     <div class="field">
       <label class="label" id="genre-label">Genres</label>
       <div class="buttons are-small" role="group" aria-labelledby="genre-label">

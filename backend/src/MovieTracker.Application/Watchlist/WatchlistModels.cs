@@ -47,6 +47,7 @@ public enum GenreMatch
 /// <param name="RuntimeFrom">Movies that are at least this many minutes long. Movies without a runtime do not match.</param>
 /// <param name="RuntimeTo">Movies that are at most this many minutes long. Movies without a runtime do not match.</param>
 /// <param name="Tags">Items with these tags (see <paramref name="TagMatch"/>), in their normalized form (<see cref="Domain.Tags.TagList"/>). Null or empty: no restriction.</param>
+/// <param name="Watched">Only movies that are in the user's diary already: what to pick a rewatch from.</param>
 public sealed record WatchlistFilter(
     IReadOnlyList<int> GenreIds,
     GenreMatch GenreMatch,
@@ -58,7 +59,8 @@ public sealed record WatchlistFilter(
     int? RuntimeTo = null,
     string? Search = null,
     IReadOnlyList<string>? Tags = null,
-    TagMatch TagMatch = TagMatch.Any)
+    TagMatch TagMatch = TagMatch.Any,
+    bool Watched = false)
 {
     public static WatchlistFilter None { get; } = new([], GenreMatch.Any);
 
@@ -69,7 +71,8 @@ public sealed record WatchlistFilter(
         && AddedFrom is null && AddedTo is null
         && RuntimeFrom is null && RuntimeTo is null
         && string.IsNullOrWhiteSpace(Search)
-        && Tags is null or { Count: 0 };
+        && Tags is null or { Count: 0 }
+        && !Watched;
 }
 
 public enum PutWatchlistItemStatus

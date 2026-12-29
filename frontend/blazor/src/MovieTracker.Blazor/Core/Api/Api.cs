@@ -180,7 +180,8 @@ public sealed class WatchlistApi(ApiClient client)
                 ("runtimeTo", query.RuntimeTo),
                 ("search", query.Search?.Trim()),
                 ("tag", query.Tag),
-                ("tagMatch", query.Tag is { Count: > 0 } && query.TagMatch == TagMatch.All ? "all" : null)),
+                ("tagMatch", query.Tag is { Count: > 0 } && query.TagMatch == TagMatch.All ? "all" : null),
+                ("watched", query.Watched ? true : null)),
             ApiJson.Default.WatchlistPage);
     }
 

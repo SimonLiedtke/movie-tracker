@@ -558,6 +558,7 @@ paths:
         With `runtimeFrom` and/or `runtimeTo`, only movies of this length in minutes are listed.
         With `search`, only movies with this text in their title or original title are listed.
         With `tag`, only items with any or all of these tags are listed (see `tagMatch`).
+        With `watched`, only movies that are in the user's diary already are listed.
         All filters apply together.
         `totalCount` counts the matching items only; `unfilteredCount` all items.
       parameters:
@@ -616,6 +617,11 @@ paths:
           schema: { type: string, maxLength: 200 }
         - $ref: '#/components/parameters/TagFilter'
         - $ref: '#/components/parameters/TagMatch'
+        - name: watched
+          in: query
+          description: |
+            If true, only movies the user has already watched, i.e. with at least one diary entry, e.g. to pick a rewatch.
+          schema: { type: boolean, default: false }
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:

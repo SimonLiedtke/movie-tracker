@@ -186,6 +186,15 @@ the URL, so a filtered diary can be bookmarked and shared.
 The filters combine, so `?missing=runtime&tag=cinema` is both. An unknown value for `missing` or `tagMatch` is a
 400 rather than being ignored, so a typo in a hand-written URL does not quietly return everything.
 
+## Watchlist filters
+
+The watchlist page (`/watchlist`, `GET /api/watchlist`) filters by title, tags, genres, runtime, release date and the
+date added, also all in the URL and combined.
+
+- **Already seen**: `?watched=true`, the movies that are in the diary already, for when a rewatch is what you are in
+  the mood for. Logging a movie takes it off the watchlist, so these are the movies that were put on it again
+  afterwards.
+
 ## Tags
 
 Diary entries and watchlist items can be tagged with free text, e.g. `cinema`, `date night` or `recommended by Alice`.

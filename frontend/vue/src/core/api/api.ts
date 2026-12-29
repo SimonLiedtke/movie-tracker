@@ -186,6 +186,7 @@ function createWatchlistApi(http: Http) {
       search,
       tag,
       tagMatch,
+      watched,
       ...paging
     }: WatchlistQuery = {}): Promise<WatchlistPage> {
       const filtered = genreIds !== undefined && genreIds.length > 0;
@@ -204,6 +205,7 @@ function createWatchlistApi(http: Http) {
             search: search?.trim(),
             tag,
             tagMatch: tag?.length ? tagMatch : undefined,
+            watched,
           }),
         }),
       );

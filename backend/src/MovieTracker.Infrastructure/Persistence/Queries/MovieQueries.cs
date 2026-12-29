@@ -45,7 +45,8 @@ internal static class MovieQueries
     }
 
     /// <summary>Watchlist items that match the filter.</summary>
-    public static IQueryable<WatchlistItem> Matching(this IQueryable<WatchlistItem> items, WatchlistFilter filter)
+    public static IQueryable<WatchlistItem> Matching(
+        this IQueryable<WatchlistItem> items, WatchlistFilter filter, MovieTrackerDbContext db)
     {
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
@@ -108,6 +109,13 @@ internal static class MovieQueries
         {
             var end = StartOfDay(addedTo.AddDays(1));
             items = items.Where(item => item.AddedAt < end);
+        }
+
+        // Movies are shared, so only the diary of the item's owner counts.
+        if (filter.Watched)
+        {
+            items = items.Where(item =>
+                db.DiaryEntries.Any(entry => entry.MovieId == item.MovieId && entry.UserId == item.UserId));
         }
 
         return items;
