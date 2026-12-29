@@ -200,9 +200,7 @@
   } @else {
     <div class="notification">
       No diary entries
-      @if (
-        query().tag || query().ratingFrom || query().ratingTo || query().missing || query().untagged
-      ) {
+      @if (hasFilterBesidesPeriod()) {
         for this filter.
       } @else if (query().from || query().to) {
         in this period.

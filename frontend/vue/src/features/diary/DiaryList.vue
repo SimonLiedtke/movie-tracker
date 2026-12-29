@@ -134,18 +134,15 @@ function loadTags(): void {
 }
 loadTags();
 
+/** Whether a filter other than the period and the page is set. */
+const hasFilterBesidesPeriod = computed(() => {
+  const { tag, ratingFrom, ratingTo, missing, untagged } = query.value;
+  return !!(tag || ratingFrom || ratingTo || missing || untagged);
+});
+
 /** Whether a filter other than the page is set. */
 const hasFilter = computed(
-  () =>
-    !!(
-      query.value.from ||
-      query.value.to ||
-      query.value.tag ||
-      query.value.ratingFrom ||
-      query.value.ratingTo ||
-      query.value.missing ||
-      query.value.untagged
-    ),
+  () => !!(query.value.from || query.value.to || hasFilterBesidesPeriod.value),
 );
 
 // Every load goes through this watcher, so that a newer one always cancels an older one.
@@ -403,10 +400,7 @@ async function deleteEntry(entry: DiaryEntry): Promise<void> {
     </div>
     <div v-else class="notification">
       No diary entries
-      <template
-        v-if="query.tag || query.ratingFrom || query.ratingTo || query.missing || query.untagged"
-        >for this filter.</template
-      >
+      <template v-if="hasFilterBesidesPeriod">for this filter.</template>
       <template v-else-if="query.from || query.to">in this period.</template>
       <template v-else
         >yet. <RouterLink to="/diary/new">Log your first viewing</RouterLink>.</template

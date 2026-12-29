@@ -167,11 +167,16 @@ export class DiaryList {
     });
   }
 
-  /** Whether a filter other than the page is set. */
-  protected readonly hasFilter = computed(() => {
-    const { from, to, tag, ratingFrom, ratingTo, missing, untagged } = this.query();
-    return !!(from || to || tag || ratingFrom || ratingTo || missing || untagged);
+  /** Whether a filter other than the period and the page is set. */
+  protected readonly hasFilterBesidesPeriod = computed(() => {
+    const { tag, ratingFrom, ratingTo, missing, untagged } = this.query();
+    return !!(tag || ratingFrom || ratingTo || missing || untagged);
   });
+
+  /** Whether a filter other than the page is set. */
+  protected readonly hasFilter = computed(
+    () => !!(this.query().from || this.query().to || this.hasFilterBesidesPeriod()),
+  );
 
   protected clearFilters(): void {
     this.router.navigate([]);

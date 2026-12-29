@@ -170,8 +170,7 @@
     {
         <div class="notification">
             No diary entries
-            @if (query.Tag is not null || query.RatingFrom is not null || query.RatingTo is not null
-                || query.Missing is not null || query.Untagged)
+            @if (HasFilterBesidesPeriod)
             {
                 <text> for this filter.</text>
             }
@@ -233,11 +232,13 @@ else if (loading)
     /// <summary>Numbers the requests, so that the answer to an outdated one is ignored.</summary>
     private int latestLoad;
 
+    /// <summary>Whether a filter other than the period and the page is set.</summary>
+    private bool HasFilterBesidesPeriod =>
+        query.Tag is not null || query.RatingFrom is not null || query.RatingTo is not null
+        || query.Missing is not null || query.Untagged;
+
     /// <summary>Whether a filter other than the page is set.</summary>
-    private bool HasFilter =>
-        query.From is not null || query.To is not null || query.Tag is not null
-        || query.RatingFrom is not null || query.RatingTo is not null || query.Missing is not null
-        || query.Untagged;
+    private bool HasFilter => query.From is not null || query.To is not null || HasFilterBesidesPeriod;
 
     protected override void OnInitialized() => _ = LoadKnownTagsAsync();
 
