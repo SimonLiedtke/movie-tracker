@@ -125,6 +125,15 @@
     [match]="query().tagMatch ?? 'any'"
     (matchChange)="onTagMatch($event)"
   />
+  <label class="checkbox">
+    <input
+      id="untagged"
+      type="checkbox"
+      [checked]="!!query().untagged"
+      (change)="onUntagged($any($event.target).checked)"
+    />
+    Only entries without tags
+  </label>
 </div>
 
 <app-error-notification [error]="error()" (dismiss)="error.set(null)" />
@@ -191,7 +200,9 @@
   } @else {
     <div class="notification">
       No diary entries
-      @if (query().tag || query().ratingFrom || query().ratingTo || query().missing) {
+      @if (
+        query().tag || query().ratingFrom || query().ratingTo || query().missing || query().untagged
+      ) {
         for this filter.
       } @else if (query().from || query().to) {
         in this period.

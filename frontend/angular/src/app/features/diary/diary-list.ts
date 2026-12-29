@@ -41,6 +41,7 @@ function parseQuery(params: ParamMap): DiaryQuery {
     ratingFrom: Number(params.get('ratingFrom')) || undefined,
     ratingTo: Number(params.get('ratingTo')) || undefined,
     missing: parseMissing(params.get('missing')),
+    untagged: params.get('untagged') === 'true' || undefined,
     page: Number(params.get('page')) || 1,
     pageSize: PAGE_SIZE,
   };
@@ -144,7 +145,17 @@ export class DiaryList {
 
   protected onTags(tags: string[]): void {
     this.router.navigate([], {
-      queryParams: { tag: tags.length ? tags : undefined, page: undefined },
+      // An entry with a tag is not untagged, so together they would match nothing.
+      queryParams: { tag: tags.length ? tags : undefined, untagged: undefined, page: undefined },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected onUntagged(untagged: boolean): void {
+    this.router.navigate([], {
+      queryParams: untagged
+        ? { untagged: true, tag: undefined, tagMatch: undefined, page: undefined }
+        : { untagged: undefined, page: undefined },
       queryParamsHandling: 'merge',
     });
   }
@@ -158,8 +169,8 @@ export class DiaryList {
 
   /** Whether a filter other than the page is set. */
   protected readonly hasFilter = computed(() => {
-    const { from, to, tag, ratingFrom, ratingTo, missing } = this.query();
-    return !!(from || to || tag || ratingFrom || ratingTo || missing);
+    const { from, to, tag, ratingFrom, ratingTo, missing, untagged } = this.query();
+    return !!(from || to || tag || ratingFrom || ratingTo || missing || untagged);
   });
 
   protected clearFilters(): void {

@@ -179,3 +179,73 @@ describe('Diary filter for what a movie does not say', () => {
     expect(TestBed.inject(Router).url).toBe('/diary?missing=genre');
   });
 });
+
+describe('Diary filter for entries without tags', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'diary', component: DiaryList }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => http.verify());
+
+  const page = () => harness.routeNativeElement as HTMLElement;
+  const checkbox = () => page().querySelector<HTMLInputElement>('input#untagged')!;
+
+  async function answer(query: string) {
+    http.expectOne(`/api/diary-entries?${query}`).flush(EMPTY);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  async function open(target: string, query: string) {
+    await harness.navigateByUrl(target, DiaryList);
+    http.expectOne('/api/diary-entries/tags').flush(['cinema']);
+    await answer(query);
+  }
+
+  it('asks the API for untagged entries from the URL, and says so when nothing matches', async () => {
+    await open('/diary?untagged=true', 'untagged=true&page=1&pageSize=25');
+
+    expect(checkbox().checked).toBe(true);
+    expect(page().querySelector('.notification')!.textContent).toContain('for this filter.');
+  });
+
+  it('replaces the selected tags and goes back to the first page when ticked', async () => {
+    await open(
+      '/diary?tag=cinema&tagMatch=all&page=3',
+      'tag=cinema&page=3&pageSize=25&tagMatch=all',
+    );
+    expect(checkbox().checked).toBe(false);
+
+    checkbox().click();
+    await harness.fixture.whenStable();
+    await answer('untagged=true&page=1&pageSize=25');
+    expect(TestBed.inject(Router).url).toBe('/diary?untagged=true');
+
+    checkbox().click();
+    await harness.fixture.whenStable();
+    await answer('page=1&pageSize=25');
+    expect(TestBed.inject(Router).url).toBe('/diary');
+  });
+
+  it('is turned off by selecting a tag', async () => {
+    await open('/diary?untagged=true', 'untagged=true&page=1&pageSize=25');
+
+    page().querySelector<HTMLButtonElement>('[aria-labelledby=tag-filter-label] button')!.click();
+    await harness.fixture.whenStable();
+    await answer('tag=cinema&page=1&pageSize=25');
+
+    expect(TestBed.inject(Router).url).toBe('/diary?tag=cinema');
+    expect(checkbox().checked).toBe(false);
+  });
+});
