@@ -79,6 +79,38 @@ public class WatchlistTests : AppTest
     }
 
     [Fact]
+    public async Task The_movies_already_seen_can_be_listed()
+    {
+        Backend.Get("/api/watchlist", Samples.WatchlistPage(Items.Take(1).ToList(), total: 1, unfiltered: 7));
+        var app = await OpenAsync("/watchlist?tag=weekend&page=2");
+        Assert.False(app.Find("#watched").HasAttribute("checked"));
+
+        app.Find("#watched").Change(true);
+
+        Assert.Equal("/watchlist?tag=weekend&watched=true", CurrentUrl);
+        Assert.Equal("?page=1&pageSize=20&tag=weekend&watched=true", Backend.Last(HttpMethod.Get, "/api/watchlist").Query);
+        Assert.True(app.Find("#watched").HasAttribute("checked"));
+        app.WaitForAssertion(() => Assert.Equal(
+            "1 of 7 movies to watch that you have already seen, tagged \"weekend\"", Count(app)));
+
+        app.Find("#watched").Change(false);
+
+        Assert.Equal("/watchlist?tag=weekend", CurrentUrl);
+        Assert.Equal("?page=1&pageSize=20&tag=weekend", Backend.Last(HttpMethod.Get, "/api/watchlist").Query);
+    }
+
+    [Fact]
+    public async Task Clearing_the_filter_lists_the_unseen_movies_again()
+    {
+        var app = await OpenAsync("/watchlist?watched=true");
+
+        app.FindAll("button").Single(button => button.TextContent.Trim() == "Clear filter").Click();
+
+        Assert.Equal("/watchlist", CurrentUrl);
+        Assert.False(app.Find("#watched").HasAttribute("checked"));
+    }
+
+    [Fact]
     public async Task Genres_are_buttons_that_toggle_the_filter()
     {
         var app = await OpenAsync();

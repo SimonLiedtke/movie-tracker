@@ -233,7 +233,8 @@ public sealed record WatchlistQuery(
     IReadOnlyList<string>? Tag = null,
     int? Page = null,
     int? PageSize = null,
-    TagMatch? TagMatch = null);
+    TagMatch? TagMatch = null,
+    bool Watched = false);
 
 public sealed record User(Guid Id, string Email, string Name, string? PictureUrl);
 

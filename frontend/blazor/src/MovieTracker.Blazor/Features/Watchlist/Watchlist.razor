@@ -24,6 +24,12 @@
     <TagFilter Available="AvailableTags()" Selected="query.Tag ?? []" OnChange="OnTags"
                Match="query.TagMatch ?? TagMatch.Any" Items="movies" OnMatchChange="SetTagMatch" />
     <div class="field">
+        <label class="checkbox">
+            <input id="watched" type="checkbox" checked="@query.Watched" @onchange="OnWatched" />
+            Only movies I have already seen
+        </label>
+    </div>
+    <div class="field">
         <label class="label" id="genre-label">Genres</label>
         <div class="buttons are-small" role="group" aria-labelledby="genre-label">
             @foreach (var genre in genres)
@@ -288,6 +294,8 @@ else if (loading)
 
     [SupplyParameterFromQuery(Name = "tagMatch")] public string? TagMatchText { get; set; }
 
+    [SupplyParameterFromQuery(Name = "watched")] public string? WatchedText { get; set; }
+
     [SupplyParameterFromQuery(Name = "page")] public string? PageText { get; set; }
 
     private WatchlistQuery query = new(GenreIds: [], GenreMatch: GenreMatch.Any);
@@ -326,7 +334,8 @@ else if (loading)
         || query.ReleasedFrom is not null || query.ReleasedTo is not null
         || query.AddedFrom is not null || query.AddedTo is not null
         || query.RuntimeFrom is not null || query.RuntimeTo is not null
-        || query.Search is not null || query.Tag is not null;
+        || query.Search is not null || query.Tag is not null
+        || query.Watched;
 
     protected override void OnInitialized()
     {
@@ -360,7 +369,8 @@ else if (loading)
             Tag: Tags.Filter(Tag),
             TagMatch: TagMatchText == "all" ? TagMatch.All : null,
             Page: Parse.Page(PageText),
-            PageSize: PageSize);
+            PageSize: PageSize,
+            Watched: WatchedText == "true");
 
         if (loadedKey is null || query.Search != previousSearch)
         {
@@ -374,7 +384,7 @@ else if (loading)
             HasGenres ? query.GenreMatch : "",
             query.ReleasedFrom, query.ReleasedTo, query.AddedFrom, query.AddedTo,
             query.RuntimeFrom, query.RuntimeTo, query.Search?.Trim(), string.Join(',', query.Tag ?? []),
-            query.Tag is null ? null : query.TagMatch, query.Page);
+            query.Tag is null ? null : query.TagMatch, query.Watched, query.Page);
         if (key == loadedKey)
         {
             return;
@@ -464,6 +474,7 @@ else if (loading)
             : null;
         return string.Join(", ", new[]
         {
+            query.Watched ? "that you have already seen" : null,
             query.Search is { } search ? $"matching \"{search.Trim()}\"" : null,
             query.Tag is { } tags ? $"tagged {string.Join(query.TagMatch == TagMatch.All ? " and " : " or ", tags.Select(tag => $"\"{tag}\""))}" : null,
             genreText,
@@ -537,6 +548,8 @@ else if (loading)
     private void SetTagMatch(TagMatch match) =>
         UpdateFilter(false, ("tagMatch", match == TagMatch.All ? "all" : null));
 
+    private void OnWatched(ChangeEventArgs args) => UpdateFilter(false, ("watched", args.Value is true ? true : null));
+
     private void OnRuntimeFrom(ChangeEventArgs args) => UpdateFilter(false, ("runtimeFrom", args.Value?.ToString()));
 
     private void OnRuntimeTo(ChangeEventArgs args) => UpdateFilter(false, ("runtimeTo", args.Value?.ToString()));
@@ -562,7 +575,7 @@ else if (loading)
         false,
         ("genreId", null), ("genreMatch", null), ("releasedFrom", null), ("releasedTo", null),
         ("addedFrom", null), ("addedTo", null), ("runtimeFrom", null), ("runtimeTo", null),
-        ("search", null), ("tag", null), ("tagMatch", null));
+        ("search", null), ("tag", null), ("tagMatch", null), ("watched", null));
 
     private void UpdateFilter(bool replace, params (string Key, object? Value)[] changes) =>
         Navigation.NavigateTo(Navigation.UrlWith([.. changes, ("page", null)]), replace: replace);
