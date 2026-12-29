@@ -8,6 +8,9 @@ import { formatDate, formatMonth } from '../../shared/dates';
 import ErrorNotification from '../../shared/ErrorNotification.vue';
 import { formatRating } from '../../shared/rating-format';
 
+/** How many tags are shown at first: enough to see a habit, few enough to read. */
+const TOP_TAGS = 10;
+
 const api = useApi();
 
 const statistics = ref<Statistics | null>(null);
@@ -25,6 +28,13 @@ const mostPerGenre = computed(() => most(statistics.value?.genres));
 const mostPerDecade = computed(() => most(statistics.value?.decades));
 const mostPerRuntime = computed(() => most(statistics.value?.runtimes));
 const mostPerTag = computed(() => most(statistics.value?.tags));
+
+const showAllTags = ref(false);
+/** The tags come most used first, so the first ones are the top ones. */
+const shownTags = computed(() => {
+  const tags = statistics.value?.tags ?? [];
+  return showAllTags.value ? tags : tags.slice(0, TOP_TAGS);
+});
 
 /** Whole hours, which is how long a diary is talked about. */
 const hours = computed(() => Math.round((statistics.value?.totals.runtimeMinutes ?? 0) / 60));
@@ -228,7 +238,7 @@ onMounted(async () => {
 
       <h2 class="title is-5">Tags</h2>
       <div class="box" data-test="tags">
-        <div v-for="tag in statistics.tags" :key="tag.tag" class="mb-3">
+        <div v-for="tag in shownTags" :key="tag.tag" class="mb-3">
           <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
             <span>{{ tag.tag }}</span>
             <span>{{ tag.viewings }} · {{ stars(tag.averageRating) }}</span>
@@ -237,6 +247,15 @@ onMounted(async () => {
             {{ tag.viewings }}
           </progress>
         </div>
+        <button
+          v-if="statistics.tags.length > TOP_TAGS"
+          type="button"
+          class="button is-small"
+          :aria-expanded="showAllTags"
+          @click="showAllTags = !showAllTags"
+        >
+          {{ showAllTags ? `Show top ${TOP_TAGS}` : `Show all ${statistics.tags.length} tags` }}
+        </button>
         <p v-if="statistics.tags.length === 0" class="has-text-grey">
           You have not tagged a viewing yet.
         </p>

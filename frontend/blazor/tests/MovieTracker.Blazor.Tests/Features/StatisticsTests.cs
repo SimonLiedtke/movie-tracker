@@ -123,6 +123,42 @@ public class StatisticsTests : AppTest
         Assert.Contains("4 · 4.5", Find(app, "tags").Text());
     }
 
+    /// <summary>"tag 1" is the most used one.</summary>
+    private static StatisticsData WithTags(int count) => Statistics() with
+    {
+        Tags = Enumerable.Range(1, count).Select(number => new TagStatistics($"tag {number}", count - number + 1, null)).ToList(),
+    };
+
+    [Fact]
+    public async Task Shows_the_ten_most_used_tags_and_all_of_them_on_request()
+    {
+        var app = await OpenAsync(WithTags(12));
+        IElement Button() => Find(app, "tags").QuerySelector("button")!;
+
+        Assert.Equal(10, Bars(app, "tags").Count);
+        Assert.DoesNotContain("tag 11", Find(app, "tags").Text());
+        Assert.Equal("Show all 12 tags", Button().Text().Trim());
+        Assert.Equal("false", Button().GetAttribute("aria-expanded"));
+
+        Button().Click();
+        Assert.Equal(12, Bars(app, "tags").Count);
+        Assert.Equal(("1", "12"), Bars(app, "tags")[11]);
+        Assert.Equal("true", Button().GetAttribute("aria-expanded"));
+
+        Assert.Equal("Show top 10", Button().Text().Trim());
+        Button().Click();
+        Assert.Equal(10, Bars(app, "tags").Count);
+    }
+
+    [Fact]
+    public async Task Has_no_button_when_every_tag_is_shown_already()
+    {
+        var app = await OpenAsync(WithTags(10));
+
+        Assert.Equal(10, Bars(app, "tags").Count);
+        Assert.Null(Find(app, "tags").QuerySelector("button"));
+    }
+
     [Fact]
     public async Task Names_the_decades_and_the_runtime_bands_scaled_to_the_busiest_one()
     {

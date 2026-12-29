@@ -7,6 +7,9 @@ import { formatDate, formatMonth } from '../../shared/dates';
 import { ErrorNotification } from '../../shared/error-notification';
 import { formatRating } from '../../shared/rating';
 
+/** How many tags are shown at first: enough to see a habit, few enough to read. */
+const TOP_TAGS = 10;
+
 @Component({
   selector: 'app-statistics',
   imports: [RouterLink, ErrorNotification],
@@ -29,6 +32,14 @@ export class Statistics {
   protected readonly mostPerDecade = computed(() => this.most(this.statistics()?.decades));
   protected readonly mostPerRuntime = computed(() => this.most(this.statistics()?.runtimes));
   protected readonly mostPerTag = computed(() => this.most(this.statistics()?.tags));
+
+  protected readonly topTags = TOP_TAGS;
+  protected readonly showAllTags = signal(false);
+  /** The tags come most used first, so the first ones are the top ones. */
+  protected readonly shownTags = computed(() => {
+    const tags = this.statistics()?.tags ?? [];
+    return this.showAllTags() ? tags : tags.slice(0, TOP_TAGS);
+  });
 
   /** Whole hours, which is how long a diary is talked about. */
   protected readonly hours = computed(() =>

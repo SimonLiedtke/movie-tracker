@@ -150,8 +150,9 @@ error.
   between that nothing was watched from are part of the answer; a decade the user never reached is not.
 - **How long the watched movies are**, in the fixed bands under 90, 90 to 120, 120 to 150 and 150 minutes and up.
   The upper end of a band is the lower end of the next, so a film of exactly two hours is a "120 to 150" one.
-- **Genres** of the watched movies, and **the most used tags** of the viewings, each with their own average
+- **Genres** of the watched movies, and **the tags** of the viewings, each with their own average
   rating. A viewing counts for each genre of its movie, so the genre counts add up to more than the viewings.
+  The API returns every tag; the page starts with the ten most used ones and has a button that shows the rest.
 - Averages are in half stars, like every rating of the API, and are over the rated viewings only. `runtimeMinutes`
   and `releaseDate` are optional and manually added movies often have neither, so the hours and the runtime bands
   come with `viewingsWithKnownRuntime`, movies without a genre are counted in `viewingsWithoutGenre` and ones

@@ -331,7 +331,7 @@ public sealed record TagStatistics(string Tag, int Viewings, decimal? AverageRat
 /// <paramref name="Decades"/> cannot account for.</param>
 /// <param name="Runtimes">How long the watched movies are, in fixed bands, shortest first. Only the viewings of
 /// movies that say how long they are.</param>
-/// <param name="Tags">The most used tags of the viewings, most used first.</param>
+/// <param name="Tags">All tags of the viewings, most used first.</param>
 public sealed record Statistics(
     ViewingTotals Totals,
     IReadOnlyList<MonthlyViewings> ViewingsPerMonth,

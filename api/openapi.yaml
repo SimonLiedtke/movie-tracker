@@ -710,7 +710,7 @@ paths:
       summary: What the user's diary adds up to
       description: |
         The user's own totals, their viewings per month over the last twelve months, how often they gave each
-        rating, and the genres and most used tags of what they watched. Counted over their own viewings only.
+        rating, and the genres and tags of what they watched. Counted over their own viewings only.
       responses:
         '200':
           description: The statistics of the user's diary
@@ -1218,7 +1218,7 @@ components:
           items: { $ref: '#/components/schemas/RuntimeViewings' }
         tags:
           type: array
-          description: The most used tags of the viewings, most used first.
+          description: All tags of the viewings, most used first; equally used ones alphabetically.
           items: { $ref: '#/components/schemas/TagStatistics' }
 
     ViewingTotals:

@@ -158,6 +158,40 @@ describe('Statistics', () => {
     expect(find(page, 'tags').text()).toContain('4 · 4.5');
   });
 
+  /** "tag 1" is the most used one. */
+  const manyTags = (count: number): StatisticsData['tags'] =>
+    Array.from({ length: count }, (_, index) => ({
+      tag: `tag ${index + 1}`,
+      viewings: count - index,
+      averageRating: null,
+    }));
+
+  it('shows the ten most used tags, and all of them on request', async () => {
+    const page = await openWith(statistics({ tags: manyTags(12) }));
+    const button = find(page, 'tags').get('button');
+
+    expect(bars(page, 'tags')).toHaveLength(10);
+    expect(find(page, 'tags').text()).not.toContain('tag 12');
+    expect(button.text()).toBe('Show all 12 tags');
+    expect(button.attributes('aria-expanded')).toBe('false');
+
+    await button.trigger('click');
+    expect(bars(page, 'tags')).toHaveLength(12);
+    expect(bars(page, 'tags')[11]).toEqual({ value: '1', max: '12' });
+    expect(button.attributes('aria-expanded')).toBe('true');
+
+    expect(button.text()).toBe('Show top 10');
+    await button.trigger('click');
+    expect(bars(page, 'tags')).toHaveLength(10);
+  });
+
+  it('has no button when every tag is shown already', async () => {
+    const page = await openWith(statistics({ tags: manyTags(10) }));
+
+    expect(bars(page, 'tags')).toHaveLength(10);
+    expect(find(page, 'tags').find('button').exists()).toBe(false);
+  });
+
   it('names the decades and the runtime bands, scaled to the busiest one', async () => {
     const page = await openWith(statistics());
 

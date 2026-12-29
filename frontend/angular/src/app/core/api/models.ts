@@ -356,6 +356,6 @@ export interface Statistics {
   viewingsWithoutReleaseDate: number;
   /** How long the watched movies are, in fixed bands, shortest first. Only those with a known runtime. */
   runtimes: RuntimeViewings[];
-  /** The most used tags of the viewings, most used first. */
+  /** All tags of the viewings, most used first. */
   tags: TagStatistics[];
 }

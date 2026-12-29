@@ -10,9 +10,6 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
     /// <summary>The months <see cref="StatisticsView.ViewingsPerMonth"/> covers: this one and the eleven before it.</summary>
     public const int Months = 12;
 
-    /// <summary>How many tags <see cref="StatisticsView.Tags"/> holds: enough to see a habit, few enough to read.</summary>
-    public const int TopTags = 10;
-
     /// <summary>
     /// The runtime bands of <see cref="StatisticsView.Runtimes"/>: from (included) and to (excluded), so a movie of
     /// exactly two hours is in the band that starts at 120. The last one is open-ended.
@@ -135,7 +132,7 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
             .ThenBy(genre => genre.Name, StringComparer.Ordinal)
             .ToList();
 
-    /// <summary>Like <see cref="PerGenre"/>, but only the most used tags: a diary can carry hundreds.</summary>
+    /// <summary>Like <see cref="PerGenre"/>: every tag, however many there are. The page decides how many it shows at first.</summary>
     private static IReadOnlyList<TagStatistics> PerTag(IReadOnlyList<ViewingFact> viewings) =>
         viewings
             .SelectMany(viewing => viewing.Tags.Select(tag => (Tag: tag, Viewing: viewing)))
@@ -144,7 +141,6 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
                 group.Key, group.Count(), AverageHalfStars(group.Select(pair => pair.Viewing))))
             .OrderByDescending(tag => tag.Viewings)
             .ThenBy(tag => tag.Tag, StringComparer.Ordinal)
-            .Take(TopTags)
             .ToList();
 
     /// <summary>In half stars, over the rated viewings only. Null if none of them is rated.</summary>
