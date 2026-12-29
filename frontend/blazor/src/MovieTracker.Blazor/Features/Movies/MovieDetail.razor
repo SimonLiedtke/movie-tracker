@@ -126,7 +126,7 @@
                     {
                         <tr @key="entry.Id">
                             <td class="is-nowrap">
-                                @Dates.Iso(entry.WatchedOn)
+                                @Dates.FormatIsoWithWeekday(entry.WatchedOn)
                                 @if (entry.IsRewatch)
                                 {
                                     <span class="tag is-light ml-1" title="Rewatch">↻</span>

@@ -31,6 +31,9 @@ public static class Dates
     /// <summary>The day within its month, e.g. "Sat 7".</summary>
     public static string FormatDay(DateOnly date) => date.ToString("ddd d", English);
 
+    /// <summary>An ISO date with its weekday, e.g. "Sat 2026-11-07".</summary>
+    public static string FormatIsoWithWeekday(DateOnly date) => date.ToString("ddd yyyy-MM-dd", English);
+
     /// <summary>A full, human-friendly date, e.g. "November 7, 2026".</summary>
     public static string FormatDate(DateOnly date) => date.ToString("MMMM d, yyyy", English);
 
