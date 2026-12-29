@@ -190,7 +190,7 @@
 
     <h2 class="title is-5">Tags</h2>
     <div class="box" data-test="tags">
-      @for (tag of statistics.tags; track tag.tag) {
+      @for (tag of shownTags(); track tag.tag) {
         <div class="mb-3">
           <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
             <span>{{ tag.tag }}</span>
@@ -204,6 +204,18 @@
             {{ tag.viewings }}
           </progress>
         </div>
+      }
+      @if (statistics.tags.length > topTags) {
+        <button
+          type="button"
+          class="button is-small"
+          [attr.aria-expanded]="showAllTags()"
+          (click)="showAllTags.set(!showAllTags())"
+        >
+          {{
+            showAllTags() ? 'Show top ' + topTags : 'Show all ' + statistics.tags.length + ' tags'
+          }}
+        </button>
       }
       @if (statistics.tags.length === 0) {
         <p class="has-text-grey">You have not tagged a viewing yet.</p>
