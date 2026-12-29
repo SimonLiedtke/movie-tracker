@@ -174,6 +174,8 @@ the URL, so a filtered diary can be bookmarked and shared.
 - **When**: `?from=` and `?to=`, both inclusive. The API answers 400 if `from` is after `to`.
 - **Which movie**: `?movieId=`, which is what the movie page links to.
 - **Tags**: `?tag=` (repeatable) with `?tagMatch=any` (the default) or `all`, see [Tags](#tags).
+- **No tags yet**: `?untagged=true`, the viewings that still have to be tagged. An entry cannot have a tag and no
+  tags, so together with `?tag=` it matches nothing; the page turns one off when the other is picked.
 - **Rating**: `?ratingFrom=` and `?ratingTo=` in half stars, both inclusive. Unrated viewings are left out as soon
   as either is set, since they cannot be in a range.
 - **What the movie does not say**: `?missing=releaseDate`, `?missing=runtime` or `?missing=genre`. These are the

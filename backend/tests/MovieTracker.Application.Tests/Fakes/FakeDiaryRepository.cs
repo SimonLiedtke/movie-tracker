@@ -23,6 +23,7 @@ public sealed class FakeDiaryRepository(FakeMovieRepository movies) : IDiaryRepo
             .Where(entry => filter.MovieId is null || entry.MovieId == filter.MovieId)
             .Where(entry => filter.Tags is null or { Count: 0 }
                 || (filter.TagMatch == TagMatch.All ? filter.Tags.All(entry.Tags.Contains) : entry.Tags.Any(filter.Tags.Contains)))
+            .Where(entry => !filter.Untagged || entry.Tags.Length == 0)
             .Where(entry => filter.RatingFrom is null || entry.Rating?.HalfStars >= filter.RatingFrom.Value.HalfStars)
             .Where(entry => filter.RatingTo is null || entry.Rating?.HalfStars <= filter.RatingTo.Value.HalfStars)
             .Where(entry => Misses(entry, filter.Missing))

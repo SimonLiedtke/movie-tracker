@@ -19,6 +19,7 @@ public sealed record DiaryEntryView(
 /// <param name="RatingFrom">Entries rated at least this. Entries without a rating do not match.</param>
 /// <param name="RatingTo">Entries rated at most this. Entries without a rating do not match.</param>
 /// <param name="Missing">Only entries whose movie is missing this; null: no restriction.</param>
+/// <param name="Untagged">Only entries without any tags. Together with <paramref name="Tags"/>, nothing matches.</param>
 public sealed record DiaryFilter(
     DateOnly? From,
     DateOnly? To,
@@ -27,7 +28,8 @@ public sealed record DiaryFilter(
     Rating? RatingFrom = null,
     Rating? RatingTo = null,
     TagMatch TagMatch = TagMatch.Any,
-    MissingMovieData? Missing = null);
+    MissingMovieData? Missing = null,
+    bool Untagged = false);
 
 /// <summary>
 /// Something a movie may not say, which leaves its viewings out of a part of the statistics. Filtering the diary

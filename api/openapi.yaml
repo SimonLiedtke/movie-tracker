@@ -315,6 +315,11 @@ paths:
           schema: { type: string, format: uuid }
         - $ref: '#/components/parameters/TagFilter'
         - $ref: '#/components/parameters/TagMatch'
+        - name: untagged
+          in: query
+          description: |
+            If true, only entries without any tags, so that they can be tagged. Together with `tag`, nothing matches.
+          schema: { type: boolean, default: false }
         - name: ratingFrom
           in: query
           description: |

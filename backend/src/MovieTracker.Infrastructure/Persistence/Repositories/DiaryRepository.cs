@@ -37,6 +37,11 @@ internal sealed class DiaryRepository(MovieTrackerDbContext db) : IDiaryReposito
                 : entries.Where(entry => entry.Tags.Any(tag => tags.Contains(tag)));
         }
 
+        if (filter.Untagged)
+        {
+            entries = entries.Where(entry => entry.Tags.Length == 0);
+        }
+
         if (filter.RatingFrom is not null || filter.RatingTo is not null)
         {
             // Rating is value-converted, so EF Core can only compare it for equality: list the ratings in the range.
