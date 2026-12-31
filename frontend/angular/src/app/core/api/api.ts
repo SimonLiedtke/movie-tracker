@@ -10,6 +10,8 @@ import {
   DiaryShare,
   Genre,
   ImportJob,
+  MonthlyViewings,
+  MonthlyViewingsQuery,
   Movie,
   MovieQuery,
   MovieRequest,
@@ -250,5 +252,15 @@ export class StatisticsApi {
   /** What the user's diary adds up to. */
   get(): Observable<Statistics> {
     return this.http.get<Statistics>(`${BASE}/statistics`);
+  }
+
+  /** The viewings per month of a period, oldest first, including the months without a viewing. */
+  viewingsPerMonth({ tagMatch, ...query }: MonthlyViewingsQuery = {}): Observable<
+    MonthlyViewings[]
+  > {
+    return this.http.get<MonthlyViewings[]>(`${BASE}/statistics/viewings-per-month`, {
+      // The match mode means nothing without tags.
+      params: toHttpParams({ ...query, tagMatch: query.tag?.length ? tagMatch : undefined }),
+    });
   }
 }

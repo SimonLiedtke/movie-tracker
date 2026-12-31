@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Statistics as StatisticsData } from '../../core/api/models';
 import { Statistics } from './statistics';
@@ -142,6 +142,108 @@ describe('Statistics', () => {
     expect(monthBars[1]).toEqual({ value: '0', max: '3' });
     expect(bars('ratings').length).toBe(10);
     expect(text()).toContain('March 2026');
+  });
+
+  const period = () => page().querySelector<HTMLSelectElement>('#period')!;
+  const tagButton = (label: string) =>
+    Array.from(page().querySelectorAll<HTMLButtonElement>('app-tag-filter button')).find(
+      (button) => button.textContent!.trim() === label,
+    )!;
+  const url = () => TestBed.inject(Router).url;
+  const MONTHS_URL = '/api/statistics/viewings-per-month';
+
+  async function answerMonths(query: string, ...viewings: number[]) {
+    await harness.fixture.whenStable();
+    http.expectOne(MONTHS_URL + query).flush(months(...viewings));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  it('shows the viewings per month of a year or of all time', async () => {
+    const totals = { ...statistics().totals, firstViewingOn: '2024-05-01' };
+    await open(statistics({ totals }));
+    expect(Array.from(period().options).map((option) => option.text.trim())).toEqual([
+      'This year',
+      'All time',
+      '2025',
+      '2024',
+    ]);
+
+    period().value = '2025';
+    period().dispatchEvent(new Event('change'));
+    await answerMonths('?period=2025', 4, 2);
+    expect(url()).toBe('/statistics?period=2025');
+    expect(bars('months')).toEqual([
+      { value: '4', max: '4' },
+      { value: '2', max: '4' },
+    ]);
+
+    period().value = 'allTime';
+    period().dispatchEvent(new Event('change'));
+    await answerMonths('?period=allTime', 5);
+    expect(bars('months')).toEqual([{ value: '5', max: '5' }]);
+
+    // The statistics have the months of this year already, so nothing is requested.
+    period().value = '';
+    period().dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+    expect(url()).toBe('/statistics');
+    expect(bars('months').length).toBe(12);
+  });
+
+  it('counts the viewings per month with any or all of several tags', async () => {
+    await open(
+      statistics({
+        tags: ['cinema', 'horror'].map((tag) => ({ tag, viewings: 2, averageRating: null })),
+      }),
+    );
+
+    tagButton('horror').click();
+    await answerMonths('?tag=horror', 2);
+    tagButton('cinema').click();
+    await answerMonths('?tag=cinema&tag=horror', 3);
+    expect(tagButton('cinema').getAttribute('aria-pressed')).toBe('true');
+    tagButton('All of them').click();
+    await answerMonths('?tag=cinema&tag=horror&tagMatch=all', 1);
+
+    expect(bars('months')).toEqual([{ value: '1', max: '1' }]);
+    expect(url()).toBe('/statistics?tag=cinema&tag=horror&tagMatch=all');
+    // The filters are those of this chart only.
+    expect(find('viewings')!.textContent).toContain('12');
+  });
+
+  it('takes the filters of the viewings per month from the URL', async () => {
+    await harness.navigateByUrl('/statistics?period=2019&tag=cinema', Statistics);
+    http.expectOne('/api/statistics').flush(statistics());
+    await answerMonths('?period=2019&tag=cinema', 7);
+
+    expect(period().value).toBe('2019');
+    expect(tagButton('cinema').getAttribute('aria-pressed')).toBe('true');
+    expect(bars('months')).toEqual([{ value: '7', max: '7' }]);
+  });
+
+  it('ignores a period it does not know', async () => {
+    await harness.navigateByUrl('/statistics?period=forever', Statistics);
+    http.expectOne('/api/statistics').flush(statistics());
+    await harness.fixture.whenStable();
+
+    expect(period().value).toBe('');
+    expect(bars('months').length).toBe(12);
+  });
+
+  it('reports that the filtered months cannot be loaded, and keeps the rest', async () => {
+    await open();
+
+    tagButton('cinema').click();
+    await harness.fixture.whenStable();
+    http
+      .expectOne(MONTHS_URL + '?tag=cinema')
+      .flush({ title: 'Server error' }, { status: 500, statusText: 'Server Error' });
+    await harness.fixture.whenStable();
+
+    expect(page().querySelector('.notification.is-danger')).not.toBeNull();
+    expect(bars('months')).toEqual([]);
+    expect(bars('ratings').length).toBe(10);
   });
 
   it('shows genres and tags with their own average rating', async () => {
