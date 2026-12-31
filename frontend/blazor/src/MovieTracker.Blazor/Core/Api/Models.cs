@@ -317,6 +317,9 @@ public sealed record ViewingTotals(
 /// <param name="Month">From 1 (January) to 12 (December).</param>
 public sealed record MonthlyViewings(int? Year, int Month, int Viewings);
 
+/// <param name="Weekday">From 1 (Monday) to 7 (Sunday), as in ISO 8601.</param>
+public sealed record WeekdayViewings(int Weekday, int Viewings);
+
 /// <param name="Period">A year ("2025") or "allTime" (the whole diary); null for this year.</param>
 /// <param name="Tag">Only viewings with these tags (case does not matter), see <paramref name="TagMatch"/>.</param>
 /// <param name="TagMatch">How the tags are combined. Default: any.</param>
@@ -347,6 +350,7 @@ public sealed record TagStatistics(string Tag, int Viewings, decimal? AverageRat
 /// <param name="AllTags">Every tag of the diary, most used first: what the viewings can be filtered by.</param>
 /// <param name="ThisYear">The year that the period "thisYear" stands for.</param>
 /// <param name="ViewingsPerMonth">The twelve months of the period, January first, including the ones without a viewing.</param>
+/// <param name="ViewingsPerWeekday">The seven days of the week, Monday first, including the ones without a viewing.</param>
 /// <param name="Ratings">How often each rating was given, from half a star to five, lowest first.</param>
 /// <param name="Genres">Most watched first. A viewing counts for each genre of its movie.</param>
 /// <param name="ViewingsWithoutGenre">Viewings of movies that have no genre, which <paramref name="Genres"/>
@@ -365,6 +369,7 @@ public sealed record Statistics(
     IReadOnlyList<string> AllTags,
     int ThisYear,
     IReadOnlyList<MonthlyViewings> ViewingsPerMonth,
+    IReadOnlyList<WeekdayViewings> ViewingsPerWeekday,
     IReadOnlyList<RatingCount> Ratings,
     IReadOnlyList<GenreStatistics> Genres,
     int ViewingsWithoutGenre,

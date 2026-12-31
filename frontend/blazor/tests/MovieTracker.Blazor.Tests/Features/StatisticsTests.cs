@@ -12,6 +12,9 @@ public class StatisticsTests : AppTest
     private static IReadOnlyList<MonthlyViewings> MonthsOf(int? year, params int[] viewings) =>
         viewings.Select((count, index) => new MonthlyViewings(year, index + 1, count)).ToList();
 
+    private static IReadOnlyList<WeekdayViewings> Weekdays(params int[] viewings) =>
+        viewings.Select((count, index) => new WeekdayViewings(index + 1, count)).ToList();
+
     /// <summary>Every rating from half a star to five, so the chart always has its ten bars.</summary>
     private static IReadOnlyList<RatingCount> Ratings(params (int Rating, int Viewings)[] given) =>
         Enumerable
@@ -44,6 +47,7 @@ public class StatisticsTests : AppTest
             ["cinema", "home"],
             2026,
             Months(1, 0, 3, 2, 0, 0, 1, 1, 0, 2, 2, 0),
+            Weekdays(1, 0, 1, 0, 3, 5, 2),
             Ratings((7, 6), (8, 4), (10, 2)),
             [new GenreStatistics("Horror", 7, 8), new GenreStatistics("Comedy", 3, null)],
             withoutGenre,
@@ -112,6 +116,19 @@ public class StatisticsTests : AppTest
         Assert.Equal(("0", "3"), months[1]);
         Assert.Equal(10, Bars(app, "ratings").Count);
         Assert.Contains("March 2026", Find(app, "months").Text());
+    }
+
+    [Fact]
+    public async Task Draws_the_weekdays_from_monday_to_sunday_scaled_to_the_busiest_one()
+    {
+        var app = await OpenAsync(Statistics());
+
+        Assert.Equal(
+            [("1", "5"), ("0", "5"), ("1", "5"), ("0", "5"), ("3", "5"), ("5", "5"), ("2", "5")],
+            Bars(app, "weekdays"));
+        Assert.Equal(
+            ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+            Find(app, "weekdays").QuerySelectorAll("span:first-child").Select(label => label.Text()));
     }
 
     private const string StatisticsPath = "/api/statistics";
@@ -275,7 +292,7 @@ public class StatisticsTests : AppTest
 
         var views = app.FindAll("main details");
         Assert.Equal(
-            ["Viewings per month", "Ratings", "Genres", "Decades", "Runtimes", "Tags"],
+            ["Viewings per month", "Viewings per weekday", "Ratings", "Genres", "Decades", "Runtimes", "Tags"],
             views.Select(view => view.QuerySelector("summary")!.Text().Trim()));
         Assert.All(views, view => Assert.True(view.HasAttribute("open")));
         Assert.True(
@@ -392,6 +409,7 @@ public class StatisticsTests : AppTest
             [],
             2026,
             Months(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+            Weekdays(0, 0, 0, 0, 0, 0, 0),
             Ratings(),
             [],
             0,
