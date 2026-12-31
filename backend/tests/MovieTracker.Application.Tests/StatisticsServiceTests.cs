@@ -58,7 +58,7 @@ public sealed class StatisticsServiceTests
         Assert.Null(statistics.Totals.FirstViewingOn);
         Assert.Null(statistics.Totals.LastViewingOn);
         // The page draws these, so they are there even with nothing to show.
-        Assert.Equal(11, statistics.ViewingsPerMonth.Count);
+        Assert.Equal(12, statistics.ViewingsPerMonth.Count);
         Assert.All(statistics.ViewingsPerMonth, month => Assert.Equal(0, month.Viewings));
         Assert.Equal(10, statistics.Ratings.Count);
         Assert.All(statistics.Ratings, rating => Assert.Equal(0, rating.Viewings));
@@ -139,14 +139,11 @@ public sealed class StatisticsServiceTests
             Viewing(watchedOn: new DateOnly(2026, 9, 30)),
             Viewing(watchedOn: new DateOnly(2025, 12, 31)));
 
-        Assert.Equal(3, statistics.ViewingsPerMonth.Sum(month => month.Viewings));
-        Assert.Equal(new DateOnly(2026, 1, 1), statistics.ViewingsPerMonth[0].Month);
-        Assert.Equal(new DateOnly(2026, 11, 1), statistics.ViewingsPerMonth[^1].Month);
-        Assert.Equal(2, statistics.ViewingsPerMonth[^1].Viewings);
+        Assert.Equal(Enumerable.Range(1, 12), statistics.ViewingsPerMonth.Select(month => month.Month));
+        Assert.All(statistics.ViewingsPerMonth, month => Assert.Equal(2026, month.Year));
         // October is empty, and says so rather than being left out: a gap is part of the picture.
-        Assert.Equal(new DateOnly(2026, 10, 1), statistics.ViewingsPerMonth[^2].Month);
-        Assert.Equal(0, statistics.ViewingsPerMonth[^2].Viewings);
-        Assert.Equal(1, statistics.ViewingsPerMonth[^3].Viewings);
+        Assert.Equal(
+            [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0], statistics.ViewingsPerMonth.Select(month => month.Viewings));
     }
 
     private Task<IReadOnlyList<MonthlyViewings>> GetMonthsAsync(
@@ -165,44 +162,47 @@ public sealed class StatisticsServiceTests
 
         var months = await GetMonthsAsync(new MonthsPeriod.CalendarYear(2025));
 
-        Assert.Equal(
-            Enumerable.Range(1, 12).Select(month => new DateOnly(2025, month, 1)), months.Select(month => month.Month));
+        Assert.Equal(Enumerable.Range(1, 12), months.Select(month => month.Month));
+        Assert.All(months, month => Assert.Equal(2025, month.Year));
         Assert.Equal([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], months.Select(month => month.Viewings));
     }
 
-    [Fact]
-    public async Task The_current_year_ends_with_the_current_month()
+    [Theory]
+    [InlineData(2026)]
+    [InlineData(2027)]
+    public async Task A_year_that_is_not_over_has_its_twelve_months_too(int year)
     {
-        var months = await GetMonthsAsync(new MonthsPeriod.CalendarYear(2026));
+        var months = await GetMonthsAsync(new MonthsPeriod.CalendarYear(year));
 
-        Assert.Equal(new DateOnly(2026, 1, 1), months[0].Month);
-        Assert.Equal(new DateOnly(2026, 11, 1), months[^1].Month);
-        Assert.Empty(await GetMonthsAsync(new MonthsPeriod.CalendarYear(2027)));
+        Assert.Equal(Enumerable.Range(1, 12).Select(month => new MonthlyViewings(year, month, 0)), months);
     }
 
     [Fact]
-    public async Task All_time_goes_from_the_first_viewing_to_the_current_month()
+    public async Task All_time_adds_up_each_month_over_the_years()
     {
         _viewings.Add(
-            Alice, Viewing(watchedOn: new DateOnly(2024, 10, 5)), Viewing(watchedOn: new DateOnly(2026, 2, 1), tags: ["cinema"]));
+            Alice,
+            Viewing(watchedOn: new DateOnly(2020, 1, 31)),
+            Viewing(watchedOn: new DateOnly(2024, 10, 5)),
+            Viewing(watchedOn: new DateOnly(2026, 1, 1), tags: ["cinema"]));
         _viewings.Add(Bob, Viewing(watchedOn: new DateOnly(2010, 1, 1)));
 
         var months = await GetMonthsAsync(new MonthsPeriod.AllTime());
-        Assert.Equal(new DateOnly(2024, 10, 1), months[0].Month);
-        Assert.Equal(new DateOnly(2026, 11, 1), months[^1].Month);
-        Assert.Equal(26, months.Count);
-        Assert.Equal(2, months.Sum(month => month.Viewings));
+        Assert.Equal(Enumerable.Range(1, 12), months.Select(month => month.Month));
+        // They are of no single year.
+        Assert.All(months, month => Assert.Null(month.Year));
+        Assert.Equal([2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], months.Select(month => month.Viewings));
 
         // The tags decide what is counted, not which months there are.
         var tagged = await GetMonthsAsync(new MonthsPeriod.AllTime(), ["cinema"]);
-        Assert.Equal(26, tagged.Count);
-        Assert.Equal(1, tagged.Sum(month => month.Viewings));
+        Assert.Equal([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], tagged.Select(month => month.Viewings));
     }
 
     [Fact]
-    public async Task All_time_of_an_empty_diary_is_the_current_month() =>
+    public async Task All_time_of_an_empty_diary_has_twelve_months_too() =>
         Assert.Equal(
-            [new MonthlyViewings(new DateOnly(2026, 11, 1), 0)], await GetMonthsAsync(new MonthsPeriod.AllTime()));
+            Enumerable.Range(1, 12).Select(month => new MonthlyViewings(null, month, 0)),
+            await GetMonthsAsync(new MonthsPeriod.AllTime()));
 
     [Fact]
     public async Task Several_tags_count_the_viewings_with_any_or_all_of_them_once()
@@ -215,10 +215,10 @@ public sealed class StatisticsServiceTests
             Viewing());
         var period = new MonthsPeriod.ThisYear();
 
-        Assert.Equal(4, (await GetMonthsAsync(period))[^1].Viewings);
-        Assert.Equal(2, (await GetMonthsAsync(period, ["cinema", "date night"]))[^1].Viewings);
-        Assert.Equal(1, (await GetMonthsAsync(period, ["cinema", "date night"], TagMatch.All))[^1].Viewings);
-        Assert.Equal(11, (await GetMonthsAsync(period, ["unknown"])).Count);
+        Assert.Equal(4, (await GetMonthsAsync(period))[10].Viewings);
+        Assert.Equal(2, (await GetMonthsAsync(period, ["cinema", "date night"]))[10].Viewings);
+        Assert.Equal(1, (await GetMonthsAsync(period, ["cinema", "date night"], TagMatch.All))[10].Viewings);
+        Assert.Equal(12, (await GetMonthsAsync(period, ["unknown"])).Count);
     }
 
     [Fact]

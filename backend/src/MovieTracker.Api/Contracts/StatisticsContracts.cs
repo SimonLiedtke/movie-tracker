@@ -1,6 +1,6 @@
 namespace MovieTracker.Api.Contracts;
 
-/// <param name="ViewingsPerMonth">The months of this year so far, oldest first, including the ones without a viewing.</param>
+/// <param name="ViewingsPerMonth">The twelve months of this year, January first, including the ones without a viewing.</param>
 /// <param name="Ratings">How often each rating was given, from half a star to five, lowest first.</param>
 /// <param name="Genres">The genres of the watched movies, most watched first. A viewing counts for each genre of
 /// its movie, so these add up to more than the viewings.</param>
@@ -57,8 +57,9 @@ public sealed record ViewingTotalsResponse(
     DateOnly? FirstViewingOn,
     DateOnly? LastViewingOn);
 
-/// <param name="Month">The first day of the month, since a month has no date of its own.</param>
-public sealed record MonthlyViewingsResponse(DateOnly Month, int Viewings);
+/// <param name="Year">The year of the month. Null if the viewings are those of this month in all years.</param>
+/// <param name="Month">From 1 (January) to 12 (December).</param>
+public sealed record MonthlyViewingsResponse(int? Year, int Month, int Viewings);
 
 /// <param name="Rating">In half stars: 1 is half a star, 10 is five stars.</param>
 public sealed record RatingCountResponse(int Rating, int Viewings);

@@ -7,9 +7,6 @@ namespace MovieTracker.Api.Tests;
 
 public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
 {
-    /// <summary>The month the test clock stands in, which the chart ends with.</summary>
-    private static readonly DateOnly ThisMonth = new(2026, 11, 1);
-
     private Task<StatisticsResponse> GetAsync() => GetAsync<StatisticsResponse>("/api/statistics");
 
     private Task<HttpResponseMessage> LogAsync(
@@ -29,7 +26,7 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
         Assert.Null(statistics.Totals.AverageRating);
         Assert.Null(statistics.Totals.FirstViewingOn);
         // The page draws these even with nothing to show.
-        Assert.Equal(11, statistics.ViewingsPerMonth.Count);
+        Assert.Equal(12, statistics.ViewingsPerMonth.Count);
         Assert.Equal(10, statistics.Ratings.Count);
         Assert.Empty(statistics.Genres);
         Assert.Empty(statistics.Tags);
@@ -89,7 +86,7 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
     }
 
     [Fact]
-    public async Task The_chart_goes_from_january_to_the_current_month()
+    public async Task The_chart_has_the_twelve_months_of_this_year()
     {
         var movie = await CreateMovieAsync();
         await LogAsync(movie.Id, "2026-11-01");
@@ -97,12 +94,10 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
 
         var months = (await GetAsync()).ViewingsPerMonth;
 
-        Assert.Equal(ThisMonth, months[^1].Month);
-        Assert.Equal(new DateOnly(2026, 1, 1), months[0].Month);
-        Assert.Equal(1, months[^1].Viewings);
-        // October has nothing and says so, instead of being left out.
-        Assert.Equal(0, months[^2].Viewings);
-        Assert.Equal(1, months[^3].Viewings);
+        Assert.Equal(Enumerable.Range(1, 12), months.Select(month => month.Month));
+        Assert.All(months, month => Assert.Equal(2026, month.Year));
+        // October has nothing and says so, instead of being left out, and so does December, which is yet to come.
+        Assert.Equal([0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0], months.Select(month => month.Viewings));
     }
 
     private Task<List<MonthlyViewingsResponse>> GetMonthsAsync(string query) =>
@@ -112,19 +107,20 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
     public async Task The_viewings_per_month_can_be_those_of_a_year_or_of_all_time()
     {
         var movie = await CreateMovieAsync();
-        await LogAsync(movie.Id, "2024-12-31");
+        await LogAsync(movie.Id, "2024-03-31");
         await LogAsync(movie.Id, "2025-03-01");
         await LogAsync(movie.Id, "2026-11-01");
 
         var year = await GetMonthsAsync("?period=2025");
         Assert.Equal(12, year.Count);
-        Assert.Equal(new DateOnly(2025, 1, 1), year[0].Month);
+        Assert.Equal(new MonthlyViewingsResponse(2025, 1, 0), year[0]);
         Assert.Equal(1, year[2].Viewings);
         Assert.Equal(1, year.Sum(month => month.Viewings));
 
         var allTime = await GetMonthsAsync("?period=allTime");
-        Assert.Equal(new DateOnly(2024, 12, 1), allTime[0].Month);
-        Assert.Equal(ThisMonth, allTime[^1].Month);
+        Assert.Equal(12, allTime.Count);
+        // March of 2024 and of 2025.
+        Assert.Equal(new MonthlyViewingsResponse(null, 3, 2), allTime[2]);
         Assert.Equal(3, allTime.Sum(month => month.Viewings));
 
         // Without a filter they are those of the statistics.
@@ -139,8 +135,8 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
         await LogAsync(movie.Id, "2026-10-30", tags: ["cinema", "date night"]);
         await LogAsync(movie.Id, "2026-10-29");
 
-        Assert.Equal(2, (await GetMonthsAsync("?tag=Cinema&tag=date%20night"))[^2].Viewings);
-        Assert.Equal(1, (await GetMonthsAsync("?tag=Cinema&tag=date%20night&tagMatch=all"))[^2].Viewings);
+        Assert.Equal(2, (await GetMonthsAsync("?tag=Cinema&tag=date%20night"))[9].Viewings);
+        Assert.Equal(1, (await GetMonthsAsync("?tag=Cinema&tag=date%20night&tagMatch=all"))[9].Viewings);
     }
 
     [Theory]

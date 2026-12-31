@@ -20,7 +20,7 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
 
         return new StatisticsView(
             Totals(viewings, today),
-            PerMonth(viewings, CalendarYear(today.Year, viewings, today)),
+            PerMonth(viewings, today.Year),
             PerRating(viewings),
             PerGenre(viewings),
             viewings.Count(viewing => viewing.GenreNames.Count == 0),
@@ -32,7 +32,7 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
 
     /// <summary>
     /// The viewings per month like <see cref="StatisticsView.ViewingsPerMonth"/>, but for the period and the tags of
-    /// the filter. The tags decide what is counted, not which months there are: a month without a match is a zero.
+    /// the filter. They decide what is counted, not which months there are: a month without a match is a zero.
     /// </summary>
     public async Task<IReadOnlyList<MonthlyViewings>> GetViewingsPerMonthAsync(
         Guid userId, MonthlyViewingsFilter filter, CancellationToken cancellationToken)
@@ -44,9 +44,9 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
             viewings.Where(viewing => HasTags(viewing, filter)),
             filter.Period switch
             {
-                MonthsPeriod.AllTime => AllTime(viewings, today),
-                MonthsPeriod.CalendarYear(var year) => CalendarYear(year, viewings, today),
-                _ => CalendarYear(today.Year, viewings, today),
+                MonthsPeriod.AllTime => null,
+                MonthsPeriod.CalendarYear(var year) => year,
+                _ => today.Year,
             });
     }
 
@@ -55,26 +55,6 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
         || (filter.TagMatch == TagMatch.All
             ? filter.Tags.All(viewing.Tags.Contains)
             : filter.Tags.Any(viewing.Tags.Contains));
-
-    private static (DateOnly First, DateOnly Last) AllTime(IReadOnlyList<ViewingFact> viewings, DateOnly today) =>
-        (viewings.Select(viewing => MonthOf(viewing.WatchedOn)).Append(MonthOf(today)).Min(), LatestMonth(viewings, today));
-
-    /// <summary>The months that have not begun yet are left out: they are no gaps.</summary>
-    private static (DateOnly First, DateOnly Last) CalendarYear(
-        int year, IReadOnlyList<ViewingFact> viewings, DateOnly today)
-    {
-        var december = new DateOnly(year, 12, 1);
-        var latest = LatestMonth(viewings, today);
-        return (new DateOnly(year, 1, 1), december < latest ? december : latest);
-    }
-
-    /// <summary>
-    /// This month, or the next one if something was logged in it already: where the user is, it can be tomorrow.
-    /// </summary>
-    private static DateOnly LatestMonth(IReadOnlyList<ViewingFact> viewings, DateOnly today) =>
-        viewings.Select(viewing => MonthOf(viewing.WatchedOn)).Append(MonthOf(today)).Max();
-
-    private static DateOnly MonthOf(DateOnly day) => new(day.Year, day.Month, 1);
 
     private static ViewingTotals Totals(IReadOnlyList<ViewingFact> viewings, DateOnly today)
     {
@@ -97,21 +77,18 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
             viewings.Count == 0 ? null : viewings.Max(viewing => viewing.WatchedOn));
     }
 
-    /// <summary>The months in order, including the ones nothing was watched in: a gap is part of the picture.</summary>
-    /// <param name="months">The first and the last month, both included. None if the last is before the first.</param>
-    private static IReadOnlyList<MonthlyViewings> PerMonth(
-        IEnumerable<ViewingFact> viewings, (DateOnly First, DateOnly Last) months)
+    /// <summary>January to December, including the months nothing was watched in: a gap is part of the picture.</summary>
+    /// <param name="year">The year to count. Null: each month is the sum of that month in all years.</param>
+    private static IReadOnlyList<MonthlyViewings> PerMonth(IEnumerable<ViewingFact> viewings, int? year)
     {
-        var (first, last) = months;
         var counts = viewings
-            .GroupBy(viewing => MonthOf(viewing.WatchedOn))
+            .Where(viewing => year is null || viewing.WatchedOn.Year == year)
+            .GroupBy(viewing => viewing.WatchedOn.Month)
             .ToDictionary(group => group.Key, group => group.Count());
-        var length = (last.Year - first.Year) * 12 + last.Month - first.Month + 1;
 
         return Enumerable
-            .Range(0, Math.Max(0, length))
-            .Select(offset => first.AddMonths(offset))
-            .Select(month => new MonthlyViewings(month, counts.GetValueOrDefault(month)))
+            .Range(1, 12)
+            .Select(month => new MonthlyViewings(year, month, counts.GetValueOrDefault(month)))
             .ToList();
     }
 

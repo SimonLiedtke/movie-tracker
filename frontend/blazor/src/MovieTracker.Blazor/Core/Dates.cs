@@ -28,6 +28,9 @@ public static class Dates
     /// <summary>The month of a date, e.g. "November 2026".</summary>
     public static string FormatMonth(DateOnly date) => date.ToString("MMMM yyyy", English);
 
+    /// <summary>The name of a month from 1 to 12, e.g. "November".</summary>
+    public static string FormatMonthName(int month) => English.DateTimeFormat.GetMonthName(month);
+
     /// <summary>The day within its month, e.g. "Sat 7".</summary>
     public static string FormatDay(DateOnly date) => date.ToString("ddd d", English);
 

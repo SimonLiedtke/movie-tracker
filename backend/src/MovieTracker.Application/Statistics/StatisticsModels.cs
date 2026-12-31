@@ -6,7 +6,7 @@ namespace MovieTracker.Application.Statistics;
 /// What a user's diary adds up to. Every number is about their own viewings only, and a user who has logged
 /// nothing yet gets zeros and empty lists rather than nothing at all.
 /// </summary>
-/// <param name="ViewingsPerMonth">The months of this year so far, oldest first, including the ones without a viewing.</param>
+/// <param name="ViewingsPerMonth">The twelve months of this year, January first, including the ones without a viewing.</param>
 /// <param name="Ratings">How often each rating was given, every rating from half a star to five, lowest first.</param>
 /// <param name="Genres">The genres of the watched movies, most watched first.</param>
 /// <param name="ViewingsWithoutGenre">
@@ -80,23 +80,23 @@ public sealed record ViewingTotals(
     DateOnly? FirstViewingOn,
     DateOnly? LastViewingOn);
 
-/// <param name="Month">The first day of the month, since a month has no date of its own.</param>
-public sealed record MonthlyViewings(DateOnly Month, int Viewings);
+/// <param name="Year">The year of the month. Null if the viewings are those of this month in all years.</param>
+/// <param name="Month">From 1 (January) to 12 (December).</param>
+public sealed record MonthlyViewings(int? Year, int Month, int Viewings);
 
-/// <summary>The months the viewings per month are counted for.</summary>
+/// <summary>The time the viewings per month are counted in. Whichever it is, there are twelve months.</summary>
 public abstract record MonthsPeriod
 {
     private MonthsPeriod()
     {
     }
 
-    /// <summary>From January to this month.</summary>
+    /// <summary>The current year.</summary>
     public sealed record ThisYear : MonthsPeriod;
 
-    /// <summary>From the month of the first viewing in the diary to this one.</summary>
+    /// <summary>The whole diary: each month is the sum of that month in all years.</summary>
     public sealed record AllTime : MonthsPeriod;
 
-    /// <summary>January to December; the current year ends with this month.</summary>
     public sealed record CalendarYear(int Year) : MonthsPeriod;
 }
 

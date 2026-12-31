@@ -129,7 +129,7 @@ internal static class Mappings
             .ToList(),
         statistics.Tags.Select(tag => new TagStatisticsResponse(tag.Tag, tag.Viewings, tag.AverageHalfStars)).ToList());
 
-    public static MonthlyViewingsResponse ToResponse(this MonthlyViewings month) => new(month.Month, month.Viewings);
+    public static MonthlyViewingsResponse ToResponse(this MonthlyViewings month) => new(month.Year, month.Month, month.Viewings);
 
     private static ViewingTotalsResponse ToResponse(this ViewingTotals totals) => new(
         totals.Viewings,

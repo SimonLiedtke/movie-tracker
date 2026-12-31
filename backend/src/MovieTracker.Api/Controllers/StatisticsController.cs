@@ -28,9 +28,9 @@ public sealed class StatisticsController(StatisticsService statistics) : Control
     }
 
     /// <summary>
-    /// The signed-in user's viewings per month, oldest month first and including the ones without a viewing.
-    /// <paramref name="period"/> is <c>thisYear</c> (the default), <c>allTime</c> (since the first viewing) or a
-    /// year, e.g. <c>2025</c>. With <paramref name="tag"/> (repeatable), only viewings with any (<c>tagMatch=any</c>,
+    /// The signed-in user's viewings per month, always January to December, including the ones without a viewing.
+    /// <paramref name="period"/> is <c>thisYear</c> (the default), a year, e.g. <c>2025</c>, or <c>allTime</c>, which
+    /// adds up each month over all years. With <paramref name="tag"/> (repeatable), only viewings with any (<c>tagMatch=any</c>,
     /// the default) or all (<c>tagMatch=all</c>) of these tags are counted (case does not matter).
     /// </summary>
     [HttpGet("viewings-per-month", Name = "getViewingsPerMonth")]

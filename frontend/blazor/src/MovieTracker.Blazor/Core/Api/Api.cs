@@ -226,7 +226,7 @@ public sealed class StatisticsApi(ApiClient client)
     /// <summary>What the user's diary adds up to.</summary>
     public Task<Statistics> GetAsync() => client.GetAsync("/api/statistics", ApiJson.Default.Statistics);
 
-    /// <summary>The viewings per month of a period, oldest first, including the months without a viewing.</summary>
+    /// <summary>The viewings per month of a period, January to December, including the months without a viewing.</summary>
     public Task<MonthlyViewings[]> ViewingsPerMonthAsync(MonthlyViewingsQuery query) =>
         client.GetAsync(
             "/api/statistics/viewings-per-month" + QueryString.Build(
