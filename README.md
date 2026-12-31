@@ -142,13 +142,13 @@ error.
   average rating, and the longest and current streak of days with a viewing. A streak counts a day once, however
   much was watched on it, and the current one still counts yesterday, so it does not look broken every morning
   until something is logged.
-- **Viewings per month**, always January to December, by default of this year. Months without a viewing are
-  part of the answer, since a gap is part of the picture. The totals above are not limited to these months.
-  The chart can also show another year or all time, where each month is the sum over all years (January is every
-  January in the diary), and only viewings with any or all of several tags:
-  `/statistics?period=2025&tag=cinema&tag=horror&tagMatch=all`, with `period=allTime` for all time.
-  These filters are in the URL and apply to this chart only; the other numbers stay those of the whole diary.
-  A filtered chart comes from `GET /api/statistics/viewings-per-month`, which takes the same parameters.
+- **Filters** for everything below the totals: the viewings of this year (the default), of another year or of all
+  time, and only those with any or all of several tags, e.g.
+  `/statistics?period=2025&tag=cinema&tag=horror&tagMatch=all`, with `period=allTime` for all time. They are in the
+  URL, and `GET /api/statistics` takes the same parameters. The totals stay those of the whole diary, and so do the
+  tags to choose from (`allTags`). Each of the views below can be collapsed.
+- **Viewings per month**, always January to December. Months without a viewing are part of the answer, since a gap
+  is part of the picture. For all time, each month is the sum over all years (January is every January in the diary).
 - **How often each rating was given**, over all ten half-star steps, including the ones never given: an empty bar
   is what makes the shape readable.
 - **The decades** the watched movies came out in, from the oldest watched decade to the newest. The decades in
@@ -159,13 +159,13 @@ error.
   rating. A viewing counts for each genre of its movie, so the genre counts add up to more than the viewings.
   The API returns every tag; the page starts with the ten most used ones and has a button that shows the rest.
 - Averages are in half stars, like every rating of the API, and are over the rated viewings only. `runtimeMinutes`
-  and `releaseDate` are optional and manually added movies often have neither, so the hours and the runtime bands
-  come with `viewingsWithKnownRuntime`, movies without a genre are counted in `viewingsWithoutGenre` and ones
-  without a release date in `viewingsWithoutReleaseDate`, instead of being dropped from their breakdown. The page
+  and `releaseDate` are optional and manually added movies often have neither, so the hours
+  come with `viewingsWithKnownRuntime`, and the movies that a breakdown cannot account for are counted in
+  `viewingsWithoutRuntime`, `viewingsWithoutGenre` and `viewingsWithoutReleaseDate` instead of being dropped from it. The page
   says what each number is based on rather than presenting a partial sum as the whole truth.
 - Each of those counts says how many viewings a part of the statistics leaves out, but not which. The diary
   answers that: `/diary?missing=releaseDate` (also `runtime` and `genre`, see [Diary filters](#diary-filters))
-  lists exactly those viewings, and the statistics page links to them, so a gap can be found and filled instead
+  lists exactly those viewings, and the statistics page links to them (with its own filters), so a gap can be found and filled instead
   of only counted.
 - The counting happens in `StatisticsService` from one row per viewing, not in SQL. A personal diary is small
   enough that one testable place for the arithmetic is the better trade; if that ever stops being true, the
