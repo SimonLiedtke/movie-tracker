@@ -272,7 +272,7 @@ public sealed record ImportJob(
     ImportResult? Result,
     string? Error);
 
-/// <summary>The whole diary in numbers, over its whole time, not only the months of the chart.</summary>
+/// <summary>The whole diary in numbers, over its whole time, whatever the filters are.</summary>
 /// <param name="Viewings">Logged viewings, rewatches included.</param>
 /// <param name="Movies">Distinct movies among them: a movie watched three times counts once.</param>
 /// <param name="Reviews">Viewings that were written about.</param>
@@ -303,10 +303,10 @@ public sealed record ViewingTotals(
 /// <param name="Month">From 1 (January) to 12 (December).</param>
 public sealed record MonthlyViewings(int? Year, int Month, int Viewings);
 
-/// <param name="Period">A year ("2025") or "allTime" (each month added up over all years); null for this year.</param>
+/// <param name="Period">A year ("2025") or "allTime" (the whole diary); null for this year.</param>
 /// <param name="Tag">Only viewings with these tags (case does not matter), see <paramref name="TagMatch"/>.</param>
 /// <param name="TagMatch">How the tags are combined. Default: any.</param>
-public sealed record MonthlyViewingsQuery(
+public sealed record StatisticsQuery(
     string? Period = null, IReadOnlyList<string>? Tag = null, TagMatch? TagMatch = null);
 
 /// <param name="Rating">In half stars: 1 is half a star, 10 is five stars.</param>
@@ -326,8 +326,13 @@ public sealed record GenreStatistics(string Name, int Viewings, decimal? Average
 /// <param name="AverageRating">In half stars, over the rated viewings with this tag. Null while none is rated.</param>
 public sealed record TagStatistics(string Tag, int Viewings, decimal? AverageRating);
 
-/// <summary>What the user's diary adds up to.</summary>
-/// <param name="ViewingsPerMonth">The twelve months of this year, January first, including the ones without a viewing.</param>
+/// <summary>
+/// What the user's diary adds up to. The totals and all tags are those of the whole diary, everything else those of
+/// the viewings that match the filters.
+/// </summary>
+/// <param name="AllTags">Every tag of the diary, most used first: what the viewings can be filtered by.</param>
+/// <param name="ThisYear">The year that the period "thisYear" stands for.</param>
+/// <param name="ViewingsPerMonth">The twelve months of the period, January first, including the ones without a viewing.</param>
 /// <param name="Ratings">How often each rating was given, from half a star to five, lowest first.</param>
 /// <param name="Genres">Most watched first. A viewing counts for each genre of its movie.</param>
 /// <param name="ViewingsWithoutGenre">Viewings of movies that have no genre, which <paramref name="Genres"/>
@@ -338,9 +343,13 @@ public sealed record TagStatistics(string Tag, int Viewings, decimal? AverageRat
 /// <paramref name="Decades"/> cannot account for.</param>
 /// <param name="Runtimes">How long the watched movies are, in fixed bands, shortest first. Only the viewings of
 /// movies that say how long they are.</param>
-/// <param name="Tags">All tags of the viewings, most used first.</param>
+/// <param name="ViewingsWithoutRuntime">Viewings of movies that do not say how long they are, which
+/// <paramref name="Runtimes"/> cannot account for.</param>
+/// <param name="Tags">The tags of the viewings, most used first.</param>
 public sealed record Statistics(
     ViewingTotals Totals,
+    IReadOnlyList<string> AllTags,
+    int ThisYear,
     IReadOnlyList<MonthlyViewings> ViewingsPerMonth,
     IReadOnlyList<RatingCount> Ratings,
     IReadOnlyList<GenreStatistics> Genres,
@@ -348,4 +357,5 @@ public sealed record Statistics(
     IReadOnlyList<DecadeViewings> Decades,
     int ViewingsWithoutReleaseDate,
     IReadOnlyList<RuntimeViewings> Runtimes,
+    int ViewingsWithoutRuntime,
     IReadOnlyList<TagStatistics> Tags);

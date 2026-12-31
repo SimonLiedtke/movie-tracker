@@ -38,9 +38,11 @@ public class StatisticsTests : AppTest
             LastViewingOn: new DateOnly(2026, 11, 12));
 
     private static StatisticsData Statistics(
-        ViewingTotals? totals = null, int withoutGenre = 0, int withoutReleaseDate = 0) =>
+        ViewingTotals? totals = null, int withoutGenre = 0, int withoutReleaseDate = 0, int withoutRuntime = 0) =>
         new(
             totals ?? Totals(),
+            ["cinema", "home"],
+            2026,
             Months(1, 0, 3, 2, 0, 0, 1, 1, 0, 2, 2, 0),
             Ratings((7, 6), (8, 4), (10, 2)),
             [new GenreStatistics("Horror", 7, 8), new GenreStatistics("Comedy", 3, null)],
@@ -53,6 +55,7 @@ public class StatisticsTests : AppTest
                 new RuntimeViewings(120, 150, 0),
                 new RuntimeViewings(150, null, 1),
             ],
+            withoutRuntime,
             [new TagStatistics("cinema", 4, 9)]);
 
     private async Task<IRenderedComponent<App>> OpenAsync(StatisticsData statistics, string url = "/statistics")
@@ -111,7 +114,10 @@ public class StatisticsTests : AppTest
         Assert.Contains("March 2026", Find(app, "months").Text());
     }
 
-    private const string MonthsPath = "/api/statistics/viewings-per-month";
+    private const string StatisticsPath = "/api/statistics";
+
+    private static StatisticsData WithMonths(IReadOnlyList<MonthlyViewings> months) =>
+        Statistics() with { AllTags = ["cinema", "horror"], ViewingsPerMonth = months };
 
     private static IElement TagButton(IRenderedComponent<App> app, string label) =>
         app.FindAll("[aria-labelledby=tag-filter-label] button, [aria-labelledby=tag-match-label] button")
@@ -120,44 +126,55 @@ public class StatisticsTests : AppTest
     private void AssertMonths(IRenderedComponent<App> app, string query, params (string?, string?)[] bars) =>
         app.WaitForAssertion(() =>
         {
-            Assert.Equal(query, Backend.Last(HttpMethod.Get, MonthsPath).Query);
+            Assert.Equal(query, Backend.Last(HttpMethod.Get, StatisticsPath).Query);
             Assert.Equal(bars, Bars(app, "months"));
         });
 
-    [Fact]
-    public async Task Shows_the_viewings_per_month_of_a_year_or_of_all_time()
+    /// <summary>Opens the page with a backend whose answer depends on the filters.</summary>
+    private async Task<IRenderedComponent<App>> OpenAsync(Func<string, StatisticsData> respond, string url = "/statistics")
     {
-        Backend.On(HttpMethod.Get, MonthsPath, request =>
-            FakeBackend.JsonResponse(request.Query == "?period=2025" ? Months(4, 2) : MonthsOf(null, 5)));
-        var app = await OpenAsync(Statistics(Totals() with { FirstViewingOn = new DateOnly(2024, 5, 1) }));
-        Assert.Equal(
-            ["This year", "All time", "2025", "2024"], app.FindAll("#period option").Select(option => option.Text()));
+        Backend.On(HttpMethod.Get, StatisticsPath, request => FakeBackend.JsonResponse(respond(request.Query)));
+        await SignInAsync();
+        var app = Open(url);
+        app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("main .level")));
+        return app;
+    }
+
+    [Fact]
+    public async Task Shows_the_statistics_of_a_year_or_of_all_time()
+    {
+        var totals = Totals() with { FirstViewingOn = new DateOnly(2024, 5, 1) };
+        var app = await OpenAsync(query => Statistics(totals) with
+        {
+            ViewingsPerMonth = query switch
+            {
+                "?period=2025" => MonthsOf(2025, 4, 2),
+                "?period=allTime" => MonthsOf(null, 5),
+                _ => Months(1, 2, 3),
+            },
+        });
+        string[] options = ["This year", "All time", "2025", "2024"];
+        Assert.Equal(options, app.FindAll("#period option").Select(option => option.Text()));
 
         app.Find("#period").Change("2025");
         AssertMonths(app, "?period=2025", ("4", "4"), ("2", "4"));
         Assert.Equal("/statistics?period=2025", CurrentUrl);
+        Assert.Equal(options, app.FindAll("#period option").Select(option => option.Text()));
 
         app.Find("#period").Change("allTime");
         AssertMonths(app, "?period=allTime", ("5", "5"));
         // The month of all years, so it says none.
         Assert.Equal("January", Find(app, "months").QuerySelector("span")!.Text());
 
-        // The statistics have the months of this year already, so nothing is requested.
         app.Find("#period").Change("");
-        app.WaitForAssertion(() => Assert.Equal(12, Bars(app, "months").Count));
+        AssertMonths(app, "", ("1", "3"), ("2", "3"), ("3", "3"));
         Assert.Equal("/statistics", CurrentUrl);
-        Assert.Equal(2, Backend.Sent(HttpMethod.Get, MonthsPath).Count());
     }
 
     [Fact]
-    public async Task Counts_the_viewings_per_month_with_any_or_all_of_several_tags()
+    public async Task Counts_the_viewings_with_any_or_all_of_several_tags()
     {
-        Backend.On(HttpMethod.Get, MonthsPath, request =>
-            FakeBackend.JsonResponse(request.Query.Contains("tagMatch=all") ? Months(1) : Months(3)));
-        var app = await OpenAsync(Statistics() with
-        {
-            Tags = [new TagStatistics("cinema", 2, null), new TagStatistics("horror", 2, null)],
-        });
+        var app = await OpenAsync(query => WithMonths(query.Contains("tagMatch=all") ? Months(1) : Months(3)));
 
         TagButton(app, "horror").Click();
         AssertMonths(app, "?tag=horror", ("3", "3"));
@@ -168,16 +185,14 @@ public class StatisticsTests : AppTest
         AssertMonths(app, "?tag=cinema&tag=horror&tagMatch=all", ("1", "1"));
 
         Assert.Equal("/statistics?tag=cinema&tag=horror&tagMatch=all", CurrentUrl);
-        // The filters are those of this chart only.
+        // The totals are those of the whole diary.
         Assert.Equal("12", Find(app, "viewings").Text());
     }
 
     [Fact]
-    public async Task Takes_the_filters_of_the_viewings_per_month_from_the_url()
+    public async Task Takes_the_filters_from_the_url()
     {
-        Backend.Get(MonthsPath, Months(7));
-
-        var app = await OpenAsync(Statistics(), "/statistics?period=2019&tag=cinema");
+        var app = await OpenAsync(WithMonths(Months(7)), "/statistics?period=2019&tag=cinema");
 
         AssertMonths(app, "?period=2019&tag=cinema", ("7", "7"));
         Assert.Equal("2019", app.Find("#period").GetAttribute("value"));
@@ -191,20 +206,66 @@ public class StatisticsTests : AppTest
         var app = await OpenAsync(Statistics(), "/statistics?period=forever");
 
         Assert.Equal(12, Bars(app, "months").Count);
-        Assert.Empty(Backend.Sent(HttpMethod.Get, MonthsPath));
+        Assert.Equal("", Assert.Single(Backend.Sent(HttpMethod.Get, StatisticsPath)).Query);
     }
 
     [Fact]
-    public async Task Reports_that_the_filtered_months_cannot_be_loaded_and_keeps_the_rest()
+    public async Task Applies_the_filters_to_every_view_but_not_to_the_totals()
     {
-        Backend.Problem(HttpMethod.Get, MonthsPath, HttpStatusCode.InternalServerError, "Server error");
-        var app = await OpenAsync(Statistics());
+        var app = await OpenAsync(query => query == "" ? Statistics() : Statistics(withoutGenre: 2, withoutRuntime: 1) with
+        {
+            Ratings = Ratings(),
+            Genres = [],
+            Decades = [],
+            Runtimes = [new RuntimeViewings(0, 90, 1)],
+            Tags = [new TagStatistics("home", 2, null)],
+        });
+
+        TagButton(app, "home").Click();
+
+        app.WaitForAssertion(() => Assert.Contains("No rated viewings.", Find(app, "ratings").Text()));
+        Assert.Equal("12", Find(app, "viewings").Text());
+        Assert.Empty(Bars(app, "genres"));
+        Assert.Contains("Nothing to show.", Find(app, "decades").Text());
+        Assert.Contains("Over 1 of 2 viewings", Find(app, "without-runtime").Text());
+        Assert.Contains("home", Find(app, "tags").Text());
+        // The other tags can still be selected, although nothing that is shown has them.
+        Assert.NotNull(TagButton(app, "cinema"));
+        // The links list what is left out of what is shown.
+        Assert.Equal(
+            "/diary?missing=genre&from=2026-01-01&to=2026-12-31&tag=home",
+            Find(app, "without-genre").QuerySelector("a")!.GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task Links_to_the_diary_without_a_period_for_all_time()
+    {
+        var app = await OpenAsync(
+            Statistics(withoutGenre: 1) with { ViewingsPerMonth = MonthsOf(null, 5) }, "/statistics?period=allTime");
+
+        Assert.Equal("/diary?missing=genre", Find(app, "without-genre").QuerySelector("a")!.GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task Keeps_the_totals_and_the_filters_when_the_filtered_statistics_cannot_be_loaded()
+    {
+        Backend.On(HttpMethod.Get, StatisticsPath, request => request.Query == ""
+            ? FakeBackend.JsonResponse(Statistics())
+            : FakeBackend.Problem(HttpStatusCode.InternalServerError, "Server error"));
+        await SignInAsync();
+        var app = Open("/statistics");
+        app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("main .level")));
 
         TagButton(app, "cinema").Click();
 
         app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll(".notification.is-danger")));
-        Assert.Empty(Bars(app, "months"));
-        Assert.Equal(10, Bars(app, "ratings").Count);
+        Assert.Equal("12", Find(app, "viewings").Text());
+        // These would be the ones of the previous filters.
+        Assert.Empty(app.FindAll("[data-test=\"views\"]"));
+
+        TagButton(app, "cinema").Click();
+        app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("[data-test=\"views\"]")));
+        Assert.Empty(app.FindAll(".notification.is-danger"));
     }
 
     [Fact]
@@ -289,7 +350,7 @@ public class StatisticsTests : AppTest
     public async Task Says_what_the_decades_and_the_runtime_bands_leave_out()
     {
         var app = await OpenAsync(
-            Statistics(Totals(viewingsWithKnownRuntime: 8), withoutReleaseDate: 2));
+            Statistics(withoutRuntime: 4, withoutReleaseDate: 2));
 
         Assert.Contains(
             "2 viewings of movies that do not say when they came out",
@@ -310,14 +371,16 @@ public class StatisticsTests : AppTest
     {
         // "1 viewings of movies that do not say when they came out" should answer *which*.
         var app = await OpenAsync(
-            Statistics(Totals(viewingsWithKnownRuntime: 8), withoutReleaseDate: 2, withoutGenre: 3));
+            Statistics(withoutRuntime: 4, withoutReleaseDate: 2, withoutGenre: 3));
 
-        Assert.Equal("/diary?missing=genre", Find(app, "without-genre").QuerySelector("a")!.GetAttribute("href"));
         Assert.Equal(
-            "/diary?missing=releaseDate",
+            "/diary?missing=genre&from=2026-01-01&to=2026-12-31",
+            Find(app, "without-genre").QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal(
+            "/diary?missing=releaseDate&from=2026-01-01&to=2026-12-31",
             Find(app, "without-release-date").QuerySelector("a")!.GetAttribute("href"));
         Assert.Equal(
-            "/diary?missing=runtime",
+            "/diary?missing=runtime&from=2026-01-01&to=2026-12-31",
             Find(app, "without-runtime").QuerySelector("a")!.GetAttribute("href"));
     }
 
@@ -326,6 +389,8 @@ public class StatisticsTests : AppTest
     {
         var app = await OpenAsync(new StatisticsData(
             new ViewingTotals(0, 0, 0, 0, 0, 0, 0, null, 0, 0, 0, null, null),
+            [],
+            2026,
             Months(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
             Ratings(),
             [],
@@ -333,6 +398,7 @@ public class StatisticsTests : AppTest
             [],
             0,
             [],
+            0,
             []));
 
         Assert.Contains("Log a viewing and this page fills up", app.Markup);
