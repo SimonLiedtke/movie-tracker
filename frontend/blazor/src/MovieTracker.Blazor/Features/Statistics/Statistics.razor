@@ -103,7 +103,7 @@
                 {
                     <div class="mb-3">
                         <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-                            <span>@Dates.FormatMonth(month.Month)</span>
+                            <span>@MonthLabel(month)</span>
                             <span>@month.Viewings</span>
                         </div>
                         <progress class="progress is-small is-link" value="@month.Viewings" max="@mostPerMonth">
@@ -369,7 +369,7 @@
             ? Enumerable.Range(first.Year, last.Year - first.Year + 1)
             : [];
         // The year of the server, which decides what "this year" is.
-        years = years.Except(data.ViewingsPerMonth.Take(1).Select(month => month.Month.Year));
+        years = years.Except(data.ViewingsPerMonth.Take(1).Select(month => month.Year).OfType<int>());
         if (query.Period is { } period && period != AllTime)
         {
             years = years.Append(int.Parse(period, CultureInfo.InvariantCulture));
@@ -377,6 +377,12 @@
 
         return years.Distinct().OrderDescending().Select(year => year.ToString(CultureInfo.InvariantCulture));
     }
+
+    /// <summary>E.g. "November 2026", or only "November" if it stands for that month in all years.</summary>
+    private static string MonthLabel(MonthlyViewings month) =>
+        month.Year is { } year
+            ? Dates.FormatMonth(new DateOnly(year, month.Month, 1))
+            : Dates.FormatMonthName(month.Month);
 
     private void OnPeriod(ChangeEventArgs args) => Navigation.NavigateWith(("period", args.Value?.ToString()));
 

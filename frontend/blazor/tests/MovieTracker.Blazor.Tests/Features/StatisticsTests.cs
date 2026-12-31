@@ -7,8 +7,10 @@ namespace MovieTracker.Blazor.Tests.Features;
 
 public class StatisticsTests : AppTest
 {
-    private static IReadOnlyList<MonthlyViewings> Months(params int[] viewings) =>
-        viewings.Select((count, index) => new MonthlyViewings(new DateOnly(2026, index + 1, 1), count)).ToList();
+    private static IReadOnlyList<MonthlyViewings> Months(params int[] viewings) => MonthsOf(2026, viewings);
+
+    private static IReadOnlyList<MonthlyViewings> MonthsOf(int? year, params int[] viewings) =>
+        viewings.Select((count, index) => new MonthlyViewings(year, index + 1, count)).ToList();
 
     /// <summary>Every rating from half a star to five, so the chart always has its ten bars.</summary>
     private static IReadOnlyList<RatingCount> Ratings(params (int Rating, int Viewings)[] given) =>
@@ -126,7 +128,7 @@ public class StatisticsTests : AppTest
     public async Task Shows_the_viewings_per_month_of_a_year_or_of_all_time()
     {
         Backend.On(HttpMethod.Get, MonthsPath, request =>
-            FakeBackend.JsonResponse(request.Query == "?period=2025" ? Months(4, 2) : Months(5)));
+            FakeBackend.JsonResponse(request.Query == "?period=2025" ? Months(4, 2) : MonthsOf(null, 5)));
         var app = await OpenAsync(Statistics(Totals() with { FirstViewingOn = new DateOnly(2024, 5, 1) }));
         Assert.Equal(
             ["This year", "All time", "2025", "2024"], app.FindAll("#period option").Select(option => option.Text()));
@@ -137,6 +139,8 @@ public class StatisticsTests : AppTest
 
         app.Find("#period").Change("allTime");
         AssertMonths(app, "?period=allTime", ("5", "5"));
+        // The month of all years, so it says none.
+        Assert.Equal("January", Find(app, "months").QuerySelector("span")!.Text());
 
         // The statistics have the months of this year already, so nothing is requested.
         app.Find("#period").Change("");
