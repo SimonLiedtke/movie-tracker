@@ -45,6 +45,13 @@ internal sealed class MovieRepository(MovieTrackerDbContext db) : IMovieReposito
             movies = movies.WithLatestRatingIn(RatingRange.Between(query.RatingFrom, query.RatingTo), db, userId);
         }
 
+        // Movies are shared, so only the user's own diary counts.
+        if (query.Watched is { } watched)
+        {
+            movies = movies.Where(movie =>
+                db.DiaryEntries.Any(entry => entry.MovieId == movie.Id && entry.UserId == userId) == watched);
+        }
+
         var ordered = query.Sort switch
         {
             MovieSort.TitleDescending => movies.OrderByDescending(movie => movie.Title),

@@ -83,6 +83,12 @@ paths:
           description: |
             Only movies whose latest rating is at most this (half stars, inclusive). Must not be less than `ratingFrom`.
           schema: { type: integer, format: int32, minimum: 1, maximum: 10 }
+        - name: watched
+          in: query
+          description: |
+            If true, only movies the user has watched, i.e. with at least one diary entry; if false, only movies
+            without one. Both when left out.
+          schema: { type: boolean }
         - name: sort
           in: query
           description: Sort order; a leading minus means descending.

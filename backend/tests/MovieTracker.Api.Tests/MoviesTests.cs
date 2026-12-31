@@ -268,6 +268,41 @@ public sealed class MoviesTests(ApiFactory factory) : ApiTestBase(factory)
     }
 
     [Theory]
+    [InlineData("", new[] { "Rated", "Unrated", "Unwatched", "Watchlisted" })]
+    [InlineData("watched=true", new[] { "Rated", "Unrated" })]
+    [InlineData("watched=false", new[] { "Unwatched", "Watchlisted" })]
+    [InlineData("watched=true&ratingFrom=1", new[] { "Rated" })]
+    [InlineData("watched=false&ratingFrom=1", new string[0])]
+    public async Task List_filters_by_whether_the_movie_was_watched(string query, string[] expectedTitles)
+    {
+        await CreateDiaryEntryAsync((await CreateMovieAsync("Rated")).Id, rating: 8);
+        await CreateDiaryEntryAsync((await CreateMovieAsync("Unrated")).Id, rating: null);
+        await CreateMovieAsync("Unwatched");
+        var watchlisted = await CreateMovieAsync("Watchlisted");
+        await Client.PutAsJsonAsync($"/api/watchlist/{watchlisted.Id}", new { }, Ct);
+
+        var result = await GetAsync<PagedResponse<MovieSummaryResponse>>($"/api/movies?{query}");
+
+        Assert.Equal(expectedTitles, result.Items.Select(movie => movie.Title));
+        Assert.Equal(expectedTitles.Length, result.TotalCount);
+    }
+
+    [Theory]
+    [InlineData("true", 0)]
+    [InlineData("false", 1)]
+    public async Task List_does_not_count_the_viewings_of_other_users_as_watched(string watched, int expected)
+    {
+        var movie = await ImportTmdbMovieAsync();
+        await CreateDiaryEntryAsync(movie.Id);
+        await Bob.PutAsJsonAsync($"/api/watchlist/{movie.Id}", new { }, Ct);
+
+        var response = await Bob.GetAsync($"/api/movies?watched={watched}", Ct);
+
+        var result = await ReadAsync<PagedResponse<MovieSummaryResponse>>(response, HttpStatusCode.OK);
+        Assert.Equal(expected, result.TotalCount);
+    }
+
+    [Theory]
     [InlineData("ratingFrom=7", new[] { "Great", "Rewatched" })]
     [InlineData("ratingTo=4", new[] { "Awful", "Poor" })]
     [InlineData("ratingFrom=4&ratingTo=8", new[] { "Poor", "Rewatched" })]
@@ -376,6 +411,7 @@ public sealed class MoviesTests(ApiFactory factory) : ApiTestBase(factory)
     [InlineData("year=1869")]
     [InlineData("yearFrom=1869")]
     [InlineData("yearTo=2101")]
+    [InlineData("watched=maybe")]
     [InlineData("ratingFrom=0")]
     [InlineData("ratingTo=11")]
     [InlineData("ratingFrom=high")]
