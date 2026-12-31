@@ -46,14 +46,38 @@
         </div>
         <div class="column is-6-tablet is-3-desktop">
             <div class="field">
-                <label class="label" for="year">Release year</label>
+                <label class="label" for="sort">Sort by</label>
                 <div class="control">
-                    <input id="year" class="input" type="number" min="1870" max="2100" placeholder="Any"
-                           value="@yearText" @oninput="OnYearInput" @onchange="OnYear" />
+                    <div class="select is-fullwidth">
+                        <select id="sort" value="@query.Sort" @onchange="OnSort">
+                            @foreach (var option in SortOptions)
+                            {
+                                <option value="@option.Value">@option.Label</option>
+                            }
+                        </select>
+                    </div>
                 </div>
             </div>
         </div>
-        <div class="column is-4-tablet is-3-desktop">
+        <div class="column is-3-tablet">
+            <div class="field">
+                <label class="label" for="yearFrom">Year from</label>
+                <div class="control">
+                    <input id="yearFrom" class="input" type="number" min="1870" max="@(query.YearTo ?? 2100)" placeholder="Any"
+                           value="@yearFromText" @oninput="OnYearFromInput" @onchange="OnYearFrom" />
+                </div>
+            </div>
+        </div>
+        <div class="column is-3-tablet">
+            <div class="field">
+                <label class="label" for="yearTo">Year until</label>
+                <div class="control">
+                    <input id="yearTo" class="input" type="number" min="@(query.YearFrom ?? 1870)" max="2100" placeholder="Any"
+                           value="@yearToText" @oninput="OnYearToInput" @onchange="OnYearTo" />
+                </div>
+            </div>
+        </div>
+        <div class="column is-3-tablet">
             <div class="field">
                 <label class="label" for="ratingFrom">Min rating</label>
                 <div class="control">
@@ -69,7 +93,7 @@
                 </div>
             </div>
         </div>
-        <div class="column is-4-tablet is-3-desktop">
+        <div class="column is-3-tablet">
             <div class="field">
                 <label class="label" for="ratingTo">Max rating</label>
                 <div class="control">
@@ -79,21 +103,6 @@
                             @foreach (var option in RatingFormat.Options)
                             {
                                 <option value="@option.Value" disabled="@(query.RatingFrom is { } from && option.Value < from)">@option.Label</option>
-                            }
-                        </select>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="column is-4-tablet is-6-desktop">
-            <div class="field">
-                <label class="label" for="sort">Sort by</label>
-                <div class="control">
-                    <div class="select is-fullwidth">
-                        <select id="sort" value="@query.Sort" @onchange="OnSort">
-                            @foreach (var option in SortOptions)
-                            {
-                                <option value="@option.Value">@option.Label</option>
                             }
                         </select>
                     </div>
@@ -188,7 +197,9 @@ else if (loading)
 
     [SupplyParameterFromQuery(Name = "genreId")] public string? GenreIdText { get; set; }
 
-    [SupplyParameterFromQuery(Name = "year")] public string? YearParameter { get; set; }
+    [SupplyParameterFromQuery(Name = "yearFrom")] public string? YearFrom { get; set; }
+
+    [SupplyParameterFromQuery(Name = "yearTo")] public string? YearTo { get; set; }
 
     [SupplyParameterFromQuery(Name = "ratingFrom")] public string? RatingFrom { get; set; }
 
@@ -207,7 +218,8 @@ else if (loading)
 
     // The fields show the URL's values, but keep what the user types until the URL has caught up.
     private string searchText = "";
-    private string yearText = "";
+    private string yearFromText = "";
+    private string yearToText = "";
     private CancellationTokenSource? searchDebounce;
 
     /// <summary>Numbers the requests, so that the answer to an outdated one is ignored.</summary>
@@ -215,7 +227,8 @@ else if (loading)
 
     /// <summary>Whether a filter is set (the sort order and the page are none).</summary>
     private bool HasFilter =>
-        query.Search is { Length: > 0 } || query.GenreId is not null || query.Year is not null
+        query.Search is { Length: > 0 } || query.GenreId is not null
+        || query.YearFrom is not null || query.YearTo is not null
         || query.RatingFrom is not null || query.RatingTo is not null;
 
     protected override void OnInitialized() => _ = LoadGenresAsync();
@@ -233,7 +246,8 @@ else if (loading)
         query = new MovieQuery(
             Search,
             Parse.Number(GenreIdText),
-            Parse.Number(YearParameter),
+            Parse.Number(YearFrom),
+            Parse.Number(YearTo),
             SortOptions.FirstOrDefault(option => option.Value == SortText).Value ?? MovieSort.Title,
             Parse.Number(PageText) ?? 1,
             PageSize,
@@ -245,9 +259,14 @@ else if (loading)
             searchText = query.Search ?? "";
         }
 
-        if (loadedQuery is null || query.Year != previous.Year)
+        if (loadedQuery is null || query.YearFrom != previous.YearFrom)
         {
-            yearText = query.Year?.ToString() ?? "";
+            yearFromText = query.YearFrom?.ToString() ?? "";
+        }
+
+        if (loadedQuery is null || query.YearTo != previous.YearTo)
+        {
+            yearToText = query.YearTo?.ToString() ?? "";
         }
 
         if (query == loadedQuery)
@@ -331,9 +350,13 @@ else if (loading)
 
     private void OnGenre(ChangeEventArgs args) => UpdateQuery(replace: false, ("genreId", args.Value?.ToString()));
 
-    private void OnYearInput(ChangeEventArgs args) => yearText = args.Value?.ToString() ?? "";
+    private void OnYearFromInput(ChangeEventArgs args) => yearFromText = args.Value?.ToString() ?? "";
 
-    private void OnYear(ChangeEventArgs args) => UpdateQuery(replace: false, ("year", args.Value?.ToString()));
+    private void OnYearToInput(ChangeEventArgs args) => yearToText = args.Value?.ToString() ?? "";
+
+    private void OnYearFrom(ChangeEventArgs args) => UpdateQuery(replace: false, ("yearFrom", args.Value?.ToString()));
+
+    private void OnYearTo(ChangeEventArgs args) => UpdateQuery(replace: false, ("yearTo", args.Value?.ToString()));
 
     private void OnRatingFrom(ChangeEventArgs args) => UpdateQuery(replace: false, ("ratingFrom", args.Value?.ToString()));
 

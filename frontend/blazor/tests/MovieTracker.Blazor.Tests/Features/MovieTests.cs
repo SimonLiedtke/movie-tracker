@@ -43,11 +43,14 @@ public class MovieListTests : AppTest
     [Fact]
     public async Task The_fields_show_the_filters_of_the_URL_and_the_request_carries_them()
     {
-        var app = await OpenAsync("/movies?search=alien&genreId=2&year=1986&sort=-releaseDate&page=3");
+        var app = await OpenAsync("/movies?search=alien&genreId=2&yearFrom=1980&yearTo=1986&sort=-releaseDate&page=3");
 
-        Assert.Equal("?search=alien&genreId=2&year=1986&sort=-releaseDate&page=3&pageSize=24", Backend.Last(HttpMethod.Get, "/api/movies").Query);
+        Assert.Equal("?search=alien&genreId=2&yearFrom=1980&yearTo=1986&sort=-releaseDate&page=3&pageSize=24", Backend.Last(HttpMethod.Get, "/api/movies").Query);
         Assert.Equal("alien", app.Find("#search").GetAttribute("value"));
-        Assert.Equal("1986", app.Find("#year").GetAttribute("value"));
+        Assert.Equal("1980", app.Find("#yearFrom").GetAttribute("value"));
+        Assert.Equal("1986", app.Find("#yearFrom").GetAttribute("max"));
+        Assert.Equal("1986", app.Find("#yearTo").GetAttribute("value"));
+        Assert.Equal("1980", app.Find("#yearTo").GetAttribute("min"));
         app.WaitForAssertion(() => Assert.Equal("2", app.Find("#genre").GetAttribute("value")));
         Assert.Equal("-releaseDate", app.Find("#sort").GetAttribute("value"));
     }
@@ -73,18 +76,21 @@ public class MovieListTests : AppTest
     }
 
     [Fact]
-    public async Task Choosing_a_sort_order_and_a_year_changes_the_URL()
+    public async Task Choosing_a_sort_order_and_years_changes_the_URL()
     {
         var app = await OpenAsync("/movies");
 
         app.Find("#sort").Change("-createdAt");
         Assert.Equal("/movies?sort=-createdAt", CurrentUrl);
 
-        app.Find("#year").Change("1999");
-        Assert.Equal("/movies?sort=-createdAt&year=1999", CurrentUrl);
+        app.Find("#yearFrom").Change("1990");
+        Assert.Equal("/movies?sort=-createdAt&yearFrom=1990", CurrentUrl);
 
-        app.Find("#year").Change("");
-        Assert.Equal("/movies?sort=-createdAt", CurrentUrl);
+        app.Find("#yearTo").Change("1999");
+        Assert.Equal("/movies?sort=-createdAt&yearFrom=1990&yearTo=1999", CurrentUrl);
+
+        app.Find("#yearFrom").Change("");
+        Assert.Equal("/movies?sort=-createdAt&yearTo=1999", CurrentUrl);
     }
 
     [Fact]
@@ -117,9 +123,11 @@ public class MovieListTests : AppTest
     }
 
     [Theory]
+    [InlineData("/movies?yearFrom=1990")]
+    [InlineData("/movies?yearTo=1980")]
     [InlineData("/movies?ratingFrom=9")]
     [InlineData("/movies?ratingTo=2")]
-    public async Task Nothing_found_in_a_rating_range_offers_to_clear_the_filters(string url)
+    public async Task Nothing_found_in_a_range_offers_to_clear_the_filters(string url)
     {
         Backend.Get("/api/movies", Samples.Page<MovieSummary>([], pageSize: 24));
         var app = await OpenAsync(url);
