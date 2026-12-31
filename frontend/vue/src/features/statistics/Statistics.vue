@@ -10,7 +10,7 @@ import { mergeQuery } from '../../shared/query';
 import { formatRating } from '../../shared/rating-format';
 import TagFilter from '../../shared/TagFilter.vue';
 import { filterTags } from '../../shared/tags';
-import { diaryFilters, monthLabel, parsePeriod, yearOptions } from './filters';
+import { diaryFilters, monthLabel, parsePeriod, weekdayLabel, yearOptions } from './filters';
 
 /** How many tags are shown at first: enough to see a habit, few enough to read. */
 const TOP_TAGS = 10;
@@ -84,6 +84,7 @@ const most = (rows: { viewings: number }[] | undefined): number =>
   Math.max(1, ...(rows ?? []).map((row) => row.viewings));
 
 const mostPerMonth = computed(() => most(statistics.value?.viewingsPerMonth));
+const mostPerWeekday = computed(() => most(statistics.value?.viewingsPerWeekday));
 const mostPerRating = computed(() => most(statistics.value?.ratings));
 const mostPerGenre = computed(() => most(statistics.value?.genres));
 const mostPerDecade = computed(() => most(statistics.value?.decades));
@@ -231,6 +232,33 @@ const stars = (halfStars: number | null): string =>
                   :max="mostPerMonth"
                 >
                   {{ month.viewings }}
+                </progress>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="mb-5" open>
+          <summary class="is-clickable mb-3">
+            <h2 class="title is-5 is-inline">Viewings per weekday</h2>
+          </summary>
+          <div class="box">
+            <div data-test="weekdays">
+              <div
+                v-for="weekday in statistics.viewingsPerWeekday"
+                :key="weekday.weekday"
+                class="mb-3"
+              >
+                <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                  <span>{{ weekdayLabel(weekday) }}</span>
+                  <span>{{ weekday.viewings }}</span>
+                </div>
+                <progress
+                  class="progress is-small is-link"
+                  :value="weekday.viewings"
+                  :max="mostPerWeekday"
+                >
+                  {{ weekday.viewings }}
                 </progress>
               </div>
             </div>
