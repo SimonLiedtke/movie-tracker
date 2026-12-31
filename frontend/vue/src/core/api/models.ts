@@ -74,6 +74,10 @@ export interface MovieQuery {
   search?: string;
   genreId?: number;
   year?: number;
+  /** Only movies whose latest rating is at least this, in half stars (1-10). Unrated movies do not match. */
+  ratingFrom?: number;
+  /** Only movies whose latest rating is at most this, in half stars (1-10). Unrated movies do not match. */
+  ratingTo?: number;
   sort?: MovieSort;
   page?: number;
   pageSize?: number;

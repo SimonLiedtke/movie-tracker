@@ -18,6 +18,7 @@ import Pagination from '../../shared/Pagination.vue';
 import Poster from '../../shared/Poster.vue';
 import { mergeQuery } from '../../shared/query';
 import Rating from '../../shared/Rating.vue';
+import { RATING_OPTIONS } from '../../shared/rating-format';
 
 const PAGE_SIZE = 24;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -36,6 +37,8 @@ const props = defineProps<{
   search?: string;
   genreId?: string;
   year?: string;
+  ratingFrom?: string;
+  ratingTo?: string;
   sort?: string;
   page?: string;
 }>();
@@ -50,10 +53,18 @@ const query = computed<MovieQuery>(() => ({
   search: props.search,
   genreId: number(props.genreId),
   year: number(props.year),
+  ratingFrom: number(props.ratingFrom),
+  ratingTo: number(props.ratingTo),
   sort: SORT_OPTIONS.find((option) => option.value === props.sort)?.value ?? 'title',
   page: number(props.page) ?? 1,
   pageSize: PAGE_SIZE,
 }));
+
+/** Whether a filter is set (the sort order and the page are none). */
+const hasFilter = computed(() => {
+  const { search, genreId, year, ratingFrom, ratingTo } = query.value;
+  return !!(search || genreId || year || ratingFrom || ratingTo);
+});
 
 const genres = ref<Genre[]>([]);
 api.genres.list().then(
@@ -117,7 +128,10 @@ function onSearch(value: string): void {
   }, SEARCH_DEBOUNCE_MS);
 }
 
-function onFilter(key: 'genreId' | 'year' | 'sort', value: string): void {
+function onFilter(
+  key: 'genreId' | 'year' | 'ratingFrom' | 'ratingTo' | 'sort',
+  value: string,
+): void {
   updateQuery({ [key]: value || undefined });
 }
 
@@ -162,7 +176,7 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
 
   <div class="box">
     <div class="columns is-multiline">
-      <div class="column is-12-tablet is-5-desktop">
+      <div class="column is-12-tablet is-6-desktop">
         <div class="field">
           <label class="label" for="search">Search my movies</label>
           <div class="control">
@@ -177,7 +191,7 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
           </div>
         </div>
       </div>
-      <div class="column is-4-tablet is-2-desktop">
+      <div class="column is-6-tablet is-3-desktop">
         <div class="field">
           <label class="label" for="genre">Genre</label>
           <div class="control">
@@ -200,7 +214,7 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
           </div>
         </div>
       </div>
-      <div class="column is-4-tablet is-2-desktop">
+      <div class="column is-6-tablet is-3-desktop">
         <div class="field">
           <label class="label" for="year">Release year</label>
           <div class="control">
@@ -219,6 +233,54 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
         </div>
       </div>
       <div class="column is-4-tablet is-3-desktop">
+        <div class="field">
+          <label class="label" for="ratingFrom">Min rating</label>
+          <div class="control">
+            <div class="select is-fullwidth">
+              <select
+                id="ratingFrom"
+                :value="query.ratingFrom ?? ''"
+                @change="onFilter('ratingFrom', ($event.target as HTMLSelectElement).value)"
+              >
+                <option value="">Any</option>
+                <option
+                  v-for="option in RATING_OPTIONS"
+                  :key="option.value"
+                  :value="option.value"
+                  :disabled="!!query.ratingTo && option.value > query.ratingTo"
+                >
+                  {{ option.label }}
+                </option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="column is-4-tablet is-3-desktop">
+        <div class="field">
+          <label class="label" for="ratingTo">Max rating</label>
+          <div class="control">
+            <div class="select is-fullwidth">
+              <select
+                id="ratingTo"
+                :value="query.ratingTo ?? ''"
+                @change="onFilter('ratingTo', ($event.target as HTMLSelectElement).value)"
+              >
+                <option value="">Any</option>
+                <option
+                  v-for="option in RATING_OPTIONS"
+                  :key="option.value"
+                  :value="option.value"
+                  :disabled="!!query.ratingFrom && option.value < query.ratingFrom"
+                >
+                  {{ option.label }}
+                </option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="column is-4-tablet is-6-desktop">
         <div class="field">
           <label class="label" for="sort">Sort by</label>
           <div class="control">
@@ -279,11 +341,7 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
     </div>
     <div v-else class="notification">
       No movies found.
-      <button
-        v-if="query.search || query.genreId || query.year"
-        class="button is-small is-ghost"
-        @click="clearFilters"
-      >
+      <button v-if="hasFilter" class="button is-small is-ghost" @click="clearFilters">
         Clear filters
       </button>
       <template v-else
