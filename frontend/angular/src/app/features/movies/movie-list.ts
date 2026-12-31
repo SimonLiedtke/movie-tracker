@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import {
@@ -25,7 +25,7 @@ import { ErrorNotification } from '../../shared/error-notification';
 import { MoviePicker } from '../../shared/movie-picker';
 import { Pagination } from '../../shared/pagination';
 import { Poster } from '../../shared/poster';
-import { Rating } from '../../shared/rating';
+import { RATING_OPTIONS, Rating } from '../../shared/rating';
 
 const PAGE_SIZE = 24;
 
@@ -46,6 +46,8 @@ function parseQuery(params: ParamMap): MovieQuery {
     search: params.get('search') ?? undefined,
     genreId: number('genreId'),
     year: number('year'),
+    ratingFrom: number('ratingFrom'),
+    ratingTo: number('ratingTo'),
     sort: SORT_OPTIONS.some((option) => option.value === sort) ? sort! : 'title',
     page: number('page') ?? 1,
     pageSize: PAGE_SIZE,
@@ -63,6 +65,7 @@ export class MovieList {
   private readonly moviesApi = inject(MoviesApi);
 
   protected readonly sortOptions = SORT_OPTIONS;
+  protected readonly ratingOptions = RATING_OPTIONS;
   protected readonly yearOf = yearOf;
   protected readonly genres = toSignal(
     inject(GenresApi)
@@ -74,6 +77,11 @@ export class MovieList {
   );
   protected readonly query = toSignal(this.route.queryParamMap.pipe(map(parseQuery)), {
     requireSync: true,
+  });
+  /** Whether a filter is set (the sort order and the page are none). */
+  protected readonly hasFilter = computed(() => {
+    const { search, genreId, year, ratingFrom, ratingTo } = this.query();
+    return !!(search || genreId || year || ratingFrom || ratingTo);
   });
   protected readonly result = signal<PagedResponse<MovieSummary> | null>(null);
   protected readonly loading = signal(true);
@@ -116,7 +124,10 @@ export class MovieList {
     this.searchInput.next(value);
   }
 
-  protected onFilter(key: 'genreId' | 'year' | 'sort', value: string): void {
+  protected onFilter(
+    key: 'genreId' | 'year' | 'ratingFrom' | 'ratingTo' | 'sort',
+    value: string,
+  ): void {
     this.updateQuery({ [key]: value || undefined });
   }
 
