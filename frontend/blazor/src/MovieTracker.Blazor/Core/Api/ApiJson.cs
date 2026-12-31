@@ -27,6 +27,7 @@ namespace MovieTracker.Blazor.Core.Api;
 [JsonSerializable(typeof(WatchlistPage))]
 [JsonSerializable(typeof(PagedResponse<ActivityLogEntry>))]
 [JsonSerializable(typeof(Statistics))]
+[JsonSerializable(typeof(MonthlyViewings[]))]
 [JsonSerializable(typeof(ImportJob))]
 [JsonSerializable(typeof(ProblemDetails))]
 internal sealed partial class ApiJson : JsonSerializerContext;

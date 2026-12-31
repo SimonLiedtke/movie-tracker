@@ -302,6 +302,12 @@ public sealed record ViewingTotals(
 /// <param name="Month">The first day of the month, since a month has no date of its own.</param>
 public sealed record MonthlyViewings(DateOnly Month, int Viewings);
 
+/// <param name="Period">"allTime" (since the first viewing) or a year ("2025"); null for this year.</param>
+/// <param name="Tag">Only viewings with these tags (case does not matter), see <paramref name="TagMatch"/>.</param>
+/// <param name="TagMatch">How the tags are combined. Default: any.</param>
+public sealed record MonthlyViewingsQuery(
+    string? Period = null, IReadOnlyList<string>? Tag = null, TagMatch? TagMatch = null);
+
 /// <param name="Rating">In half stars: 1 is half a star, 10 is five stars.</param>
 public sealed record RatingCount(int Rating, int Viewings);
 
@@ -320,7 +326,7 @@ public sealed record GenreStatistics(string Name, int Viewings, decimal? Average
 public sealed record TagStatistics(string Tag, int Viewings, decimal? AverageRating);
 
 /// <summary>What the user's diary adds up to.</summary>
-/// <param name="ViewingsPerMonth">The last twelve months, oldest first, including the ones without a viewing.</param>
+/// <param name="ViewingsPerMonth">The months of this year so far, oldest first, including the ones without a viewing.</param>
 /// <param name="Ratings">How often each rating was given, from half a star to five, lowest first.</param>
 /// <param name="Genres">Most watched first. A viewing counts for each genre of its movie.</param>
 /// <param name="ViewingsWithoutGenre">Viewings of movies that have no genre, which <paramref name="Genres"/>
