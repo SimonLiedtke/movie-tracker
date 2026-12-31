@@ -206,7 +206,7 @@ also all in the URL and combined.
   set.
 - **Tags**: `?tag=` (repeatable) with `?tagMatch=any` (the default) or `all`, see [Tags](#tags). A movie has the tags of
   all of its diary entries and of its watchlist item together, so with `all` one tag can come from the diary and another
-  from the watchlist.
+  from the watchlist. The page shows them on each movie, with those of the filter highlighted.
 
 ## Watchlist filters
 
