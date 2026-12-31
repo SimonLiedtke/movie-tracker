@@ -249,6 +249,34 @@ describe('Statistics', () => {
     expect(bars('ratings').length).toBe(10);
   });
 
+  it('has the filters above the views, each of which can be collapsed', async () => {
+    await open();
+
+    const views = Array.from(page().querySelectorAll('details'));
+    expect(views.map((view) => view.querySelector('summary')!.textContent!.trim())).toEqual([
+      'Viewings per month',
+      'Ratings',
+      'Genres',
+      'Decades',
+      'Runtimes',
+      'Tags',
+    ]);
+    expect(views.every((view) => view.open)).toBe(true);
+    const position = find('filters')!.compareDocumentPosition(views[0]);
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps a view collapsed when the filters change', async () => {
+    await open();
+    const ratings = () => find('ratings')!.closest('details')!;
+
+    ratings().open = false;
+    tagButton('cinema').click();
+    await answerMonths('?tag=cinema', 1);
+
+    expect(ratings().open).toBe(false);
+  });
+
   it('shows genres and tags with their own average rating', async () => {
     await open();
 
