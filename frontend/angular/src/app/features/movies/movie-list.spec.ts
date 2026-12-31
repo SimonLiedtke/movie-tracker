@@ -7,7 +7,7 @@ import { MovieList } from './movie-list';
 
 const EMPTY = { items: [], page: 1, pageSize: 24, totalCount: 0 };
 
-describe('Movie list rating filter', () => {
+describe('Movie list range filters', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
 
@@ -27,6 +27,7 @@ describe('Movie list rating filter', () => {
 
   const page = () => harness.routeNativeElement as HTMLElement;
   const select = (id: string) => page().querySelector<HTMLSelectElement>(`#${id}`)!;
+  const input = (id: string) => page().querySelector<HTMLInputElement>(`#${id}`)!;
   const disabled = (id: string) =>
     Array.from(select(id).options)
       .filter((option) => option.disabled)
@@ -46,12 +47,13 @@ describe('Movie list rating filter', () => {
   }
 
   async function choose(id: string, value: string) {
-    select(id).value = value;
-    select(id).dispatchEvent(new Event('change'));
+    const field = page().querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!;
+    field.value = value;
+    field.dispatchEvent(new Event('change'));
     await harness.fixture.whenStable();
   }
 
-  it('shows the range of the URL, which cannot be reversed', async () => {
+  it('shows the rating range of the URL, which cannot be reversed', async () => {
     await open('/movies?ratingFrom=4&ratingTo=8', 'ratingFrom=4&ratingTo=8&');
 
     expect(select('ratingFrom').value).toBe('4');
@@ -60,7 +62,7 @@ describe('Movie list rating filter', () => {
     expect(disabled('ratingTo')).toEqual(['1', '2', '3']);
   });
 
-  it('filters by the chosen range, starting again at the first page', async () => {
+  it('filters by the chosen rating range, starting again at the first page', async () => {
     await harness.navigateByUrl('/movies?page=2', MovieList);
     http.expectOne('/api/genres').flush([]);
     http.expectOne('/api/movies?sort=title&page=2&pageSize=24').flush({ ...EMPTY, page: 2 });
@@ -77,6 +79,22 @@ describe('Movie list rating filter', () => {
     await choose('ratingFrom', '');
     expect(url()).toBe('/movies?ratingTo=9');
     await answer('ratingTo=9&');
+  });
+
+  it('filters by the chosen range of release years', async () => {
+    await open('/movies?yearFrom=1970', 'yearFrom=1970&');
+    expect(input('yearFrom').value).toBe('1970');
+    expect(input('yearTo').min).toBe('1970');
+
+    await choose('yearTo', '1979');
+    expect(url()).toBe('/movies?yearFrom=1970&yearTo=1979');
+    await answer('yearFrom=1970&yearTo=1979&');
+    expect(input('yearFrom').max).toBe('1979');
+    expect(page().querySelector('.notification button')).not.toBeNull(); // Clears the filters.
+
+    await choose('yearFrom', '');
+    expect(url()).toBe('/movies?yearTo=1979');
+    await answer('yearTo=1979&');
   });
 
   it('can be cleared when nothing matches', async () => {
