@@ -73,7 +73,10 @@ export type MovieSort =
 export interface MovieQuery {
   search?: string;
   genreId?: number;
-  year?: number;
+  /** Only movies released in this year or later. Movies without a release date do not match. */
+  yearFrom?: number;
+  /** Only movies released in this year or earlier. Movies without a release date do not match. */
+  yearTo?: number;
   /** Only movies whose latest rating is at least this, in half stars (1-10). Unrated movies do not match. */
   ratingFrom?: number;
   /** Only movies whose latest rating is at most this, in half stars (1-10). Unrated movies do not match. */

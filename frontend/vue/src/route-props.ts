@@ -14,7 +14,8 @@ export const loginProps = (route: RouteLocationNormalized) => ({
 export const movieListProps = (route: RouteLocationNormalized) => ({
   search: queryString(route.query['search']),
   genreId: queryString(route.query['genreId']),
-  year: queryString(route.query['year']),
+  yearFrom: queryString(route.query['yearFrom']),
+  yearTo: queryString(route.query['yearTo']),
   ratingFrom: queryString(route.query['ratingFrom']),
   ratingTo: queryString(route.query['ratingTo']),
   sort: queryString(route.query['sort']),

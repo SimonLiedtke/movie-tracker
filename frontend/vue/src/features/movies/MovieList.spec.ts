@@ -90,22 +90,25 @@ describe('MovieList', () => {
 
   it('shows the filters of the URL, and asks for those movies', async () => {
     const { page } = await open(
-      '/movies?search=alien&genreId=27&year=1979&sort=-releaseDate&page=2',
+      '/movies?search=alien&genreId=27&yearFrom=1970&yearTo=1979&sort=-releaseDate&page=2',
     );
-    moviesRequest('search=alien&genreId=27&year=1979&sort=-releaseDate&page=2&pageSize=24').flush(
-      paged([ALIEN], { page: 2, totalCount: 25 }),
-    );
+    moviesRequest(
+      'search=alien&genreId=27&yearFrom=1970&yearTo=1979&sort=-releaseDate&page=2&pageSize=24',
+    ).flush(paged([ALIEN], { page: 2, totalCount: 25 }));
     await flushPromises();
 
     expect((page.get('#search').element as HTMLInputElement).value).toBe('alien');
-    expect((page.get('#year').element as HTMLInputElement).value).toBe('1979');
+    const yearFrom = page.get<HTMLInputElement>('#yearFrom').element;
+    const yearTo = page.get<HTMLInputElement>('#yearTo').element;
+    expect([yearFrom.value, yearFrom.max]).toEqual(['1970', '1979']);
+    expect([yearTo.value, yearTo.min]).toEqual(['1979', '1970']);
     expect((page.get('#genre').element as HTMLSelectElement).value).toBe('27');
     expect((page.get('#sort').element as HTMLSelectElement).value).toBe('-releaseDate');
     expect(page.get('.pagination-link.is-current').text()).toBe('2');
   });
 
   it('ignores nonsense in the URL', async () => {
-    const { page } = await open('/movies?sort=bogus&genreId=abc&year=&page=0');
+    const { page } = await open('/movies?sort=bogus&genreId=abc&yearFrom=&yearTo=x&page=0');
     moviesRequest('sort=title&page=1&pageSize=24').flush(paged([]));
     await flushPromises();
 
@@ -163,7 +166,7 @@ describe('MovieList', () => {
     await flushPromises();
   });
 
-  it('sorts and filters by year', async () => {
+  it('sorts and filters by a range of years', async () => {
     const { page, router } = await open();
     moviesRequest('sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
     await flushPromises();
@@ -173,13 +176,26 @@ describe('MovieList', () => {
     moviesRequest('sort=-releaseDate&page=1&pageSize=24').flush(paged([ALIEN]));
     await flushPromises();
 
-    await page.get('#year').setValue('1979');
-    await page.get('#year').trigger('change');
+    await page.get('#yearFrom').setValue('1970');
+    await page.get('#yearFrom').trigger('change');
     await flushPromises();
-    moviesRequest('year=1979&sort=-releaseDate&page=1&pageSize=24').flush(paged([ALIEN]));
+    moviesRequest('yearFrom=1970&sort=-releaseDate&page=1&pageSize=24').flush(paged([ALIEN]));
     await flushPromises();
 
-    expect(router.currentRoute.value.query).toEqual({ sort: '-releaseDate', year: '1979' });
+    await page.get('#yearTo').setValue('1979');
+    await page.get('#yearTo').trigger('change');
+    await flushPromises();
+    moviesRequest('yearFrom=1970&yearTo=1979&sort=-releaseDate&page=1&pageSize=24').flush(
+      paged([]),
+    );
+    await flushPromises();
+
+    expect(router.currentRoute.value.query).toEqual({
+      sort: '-releaseDate',
+      yearFrom: '1970',
+      yearTo: '1979',
+    });
+    expect(page.find('.notification button').exists()).toBe(true); // Clears the filters.
   });
 
   it('shows the rating range of the URL, which cannot be reversed', async () => {
