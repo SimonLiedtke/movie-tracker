@@ -62,6 +62,17 @@ paths:
           in: query
           description: Release year
           schema: { type: integer, format: int32, minimum: 1870, maximum: 2100 }
+        - name: ratingFrom
+          in: query
+          description: |
+            Only movies whose latest rating (`latestRating`) is at least this (half stars, inclusive). Unrated movies
+            are left out when `ratingFrom` or `ratingTo` is set.
+          schema: { type: integer, format: int32, minimum: 1, maximum: 10 }
+        - name: ratingTo
+          in: query
+          description: |
+            Only movies whose latest rating is at most this (half stars, inclusive). Must not be less than `ratingFrom`.
+          schema: { type: integer, format: int32, minimum: 1, maximum: 10 }
         - name: sort
           in: query
           description: Sort order; a leading minus means descending.

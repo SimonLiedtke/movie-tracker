@@ -48,7 +48,17 @@ public enum MovieSort
 
 /// <param name="Search">Full-text search in title and original title.</param>
 /// <param name="Year">Release year.</param>
-public sealed record MovieListQuery(string? Search, int? GenreId, int? Year, MovieSort Sort, int Page, int PageSize);
+/// <param name="RatingFrom">Movies whose latest rating is at least this. Movies without a rating do not match.</param>
+/// <param name="RatingTo">Movies whose latest rating is at most this. Movies without a rating do not match.</param>
+public sealed record MovieListQuery(
+    string? Search,
+    int? GenreId,
+    int? Year,
+    MovieSort Sort,
+    int Page,
+    int PageSize,
+    Rating? RatingFrom = null,
+    Rating? RatingTo = null);
 
 /// <summary>
 /// One search hit: either one of the user's manually added movies (<see cref="MovieId"/> set, no <see cref="TmdbId"/>)

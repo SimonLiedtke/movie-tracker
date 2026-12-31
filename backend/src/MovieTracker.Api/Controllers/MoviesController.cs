@@ -6,6 +6,7 @@ using MovieTracker.Api.Auth;
 using MovieTracker.Api.Contracts;
 using MovieTracker.Application.Diary;
 using MovieTracker.Application.Movies;
+using MovieTracker.Domain.Diary;
 using MovieTracker.Domain.Movies;
 
 namespace MovieTracker.Api.Controllers;
@@ -25,7 +26,11 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
     /// <summary>The poster image plus the form's overhead. Bigger requests are rejected with 400.</summary>
     private const int MaxPosterRequestBytes = MoviePoster.MaxBytes + MultipartOverheadBytes;
 
-    /// <summary>The user's movies: added manually, logged in the diary or on the watchlist.</summary>
+    /// <summary>
+    /// The user's movies: added manually, logged in the diary or on the watchlist. With <paramref name="ratingFrom"/>
+    /// and/or <paramref name="ratingTo"/> (in half stars), only movies whose latest rating is in this range; unrated
+    /// movies are left out.
+    /// </summary>
     [HttpGet(Name = "listMovies")]
     [ProducesResponseType<PagedResponse<MovieSummaryResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
@@ -33,12 +38,20 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
         [FromQuery, StringLength(200)] string? search,
         [FromQuery] int? genreId,
         [FromQuery, Range(1870, 2100)] int? year,
+        [FromQuery, Range(Rating.MinHalfStars, Rating.MaxHalfStars)] int? ratingFrom = null,
+        [FromQuery, Range(Rating.MinHalfStars, Rating.MaxHalfStars)] int? ratingTo = null,
         [FromQuery, AllowedValues("title", "-title", "releaseDate", "-releaseDate", "createdAt", "-createdAt")]
         string sort = "title",
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
         [FromQuery, Range(1, 100)] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
+        if (ratingFrom > ratingTo)
+        {
+            ModelState.AddModelError("ratingFrom", "'ratingFrom' must not be greater than 'ratingTo'.");
+            return ValidationProblem(ModelState);
+        }
+
         var movieSort = sort switch
         {
             "-title" => MovieSort.TitleDescending,
@@ -49,8 +62,16 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
             _ => MovieSort.Title,
         };
 
-        var result = await movies.ListAsync(
-            User.GetUserId(), new MovieListQuery(search, genreId, year, movieSort, page, pageSize), cancellationToken);
+        var query = new MovieListQuery(
+            search,
+            genreId,
+            year,
+            movieSort,
+            page,
+            pageSize,
+            ratingFrom is { } lowest ? new Rating(lowest) : null,
+            ratingTo is { } highest ? new Rating(highest) : null);
+        var result = await movies.ListAsync(User.GetUserId(), query, cancellationToken);
         return result.ToResponse(movie => movie.ToResponse());
     }
 
