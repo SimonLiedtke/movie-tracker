@@ -38,6 +38,11 @@ const SORT_OPTIONS: { value: MovieSort; label: string }[] = [
   { value: 'createdAt', label: 'First added' },
 ];
 
+/** Anything else in the URL is dropped: both watched and unwatched movies. */
+function parseWatched(value: string | null): boolean | undefined {
+  return value === 'true' ? true : value === 'false' ? false : undefined;
+}
+
 function parseQuery(params: ParamMap): MovieQuery {
   const number = (key: string) =>
     params.has(key) ? Number(params.get(key)) || undefined : undefined;
@@ -45,6 +50,7 @@ function parseQuery(params: ParamMap): MovieQuery {
   return {
     search: params.get('search') ?? undefined,
     genreId: number('genreId'),
+    watched: parseWatched(params.get('watched')),
     yearFrom: number('yearFrom'),
     yearTo: number('yearTo'),
     ratingFrom: number('ratingFrom'),
@@ -81,8 +87,16 @@ export class MovieList {
   });
   /** Whether a filter is set (the sort order and the page are none). */
   protected readonly hasFilter = computed(() => {
-    const { search, genreId, yearFrom, yearTo, ratingFrom, ratingTo } = this.query();
-    return !!(search || genreId || yearFrom || yearTo || ratingFrom || ratingTo);
+    const { search, genreId, watched, yearFrom, yearTo, ratingFrom, ratingTo } = this.query();
+    return !!(
+      search ||
+      genreId ||
+      watched !== undefined ||
+      yearFrom ||
+      yearTo ||
+      ratingFrom ||
+      ratingTo
+    );
   });
   protected readonly result = signal<PagedResponse<MovieSummary> | null>(null);
   protected readonly loading = signal(true);
@@ -126,7 +140,7 @@ export class MovieList {
   }
 
   protected onFilter(
-    key: 'genreId' | 'yearFrom' | 'yearTo' | 'ratingFrom' | 'ratingTo' | 'sort',
+    key: 'genreId' | 'watched' | 'yearFrom' | 'yearTo' | 'ratingFrom' | 'ratingTo' | 'sort',
     value: string,
   ): void {
     this.updateQuery({ [key]: value || undefined });

@@ -15,7 +15,7 @@
 
 <div class="box">
   <div class="columns is-multiline">
-    <div class="column is-12-tablet is-6-desktop">
+    <div class="column is-12-tablet is-3-desktop">
       <div class="field">
         <label class="label" for="search">Search my movies</label>
         <div class="control">
@@ -30,7 +30,7 @@
         </div>
       </div>
     </div>
-    <div class="column is-6-tablet is-3-desktop">
+    <div class="column is-4-tablet is-3-desktop">
       <div class="field">
         <label class="label" for="genre">Genre</label>
         <div class="control">
@@ -47,7 +47,21 @@
         </div>
       </div>
     </div>
-    <div class="column is-6-tablet is-3-desktop">
+    <div class="column is-4-tablet is-3-desktop">
+      <div class="field">
+        <label class="label" for="watched">Watched</label>
+        <div class="control">
+          <div class="select is-fullwidth">
+            <select id="watched" (change)="onFilter('watched', $any($event.target).value)">
+              <option value="" [selected]="query().watched === undefined">All</option>
+              <option value="true" [selected]="query().watched === true">Watched Only</option>
+              <option value="false" [selected]="query().watched === false">Unwatched Only</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="column is-4-tablet is-3-desktop">
       <div class="field">
         <label class="label" for="sort">Sort by</label>
         <div class="control">
