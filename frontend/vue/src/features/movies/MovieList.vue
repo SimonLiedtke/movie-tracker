@@ -432,6 +432,16 @@ function updateQuery(
                 >Watchlist</span
               >
             </div>
+            <div v-if="movie.tags.length" class="tags card-tags mt-2 mb-0">
+              <span
+                v-for="tag in movie.tags"
+                :key="tag"
+                class="tag"
+                :class="query.tag?.includes(tag) ? 'is-info' : 'is-light'"
+                :title="tag"
+                >{{ tag }}</span
+              >
+            </div>
           </div>
         </RouterLink>
       </div>

@@ -26,9 +26,11 @@ export interface MovieSummary extends MovieRef {
   latestRating: number | null;
   watchCount: number;
   onWatchlist: boolean;
+  /** Those of the diary entries for the movie and of its watchlist item, alphabetical. */
+  tags: string[];
 }
 
-export interface Movie extends MovieSummary {
+export interface Movie extends Omit<MovieSummary, 'tags'> {
   originalTitle: string | null;
   runtimeMinutes: number | null;
   overview: string | null;

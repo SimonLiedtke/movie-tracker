@@ -22,6 +22,7 @@ const ALIEN: MovieSummary = {
   latestRating: 9,
   watchCount: 3,
   onWatchlist: false,
+  tags: ['cinema', 'date night'],
 };
 
 const HEAT: MovieSummary = {
@@ -33,6 +34,7 @@ const HEAT: MovieSummary = {
   latestRating: null,
   watchCount: 0,
   onWatchlist: true,
+  tags: [],
 };
 
 const paged = (
@@ -77,7 +79,12 @@ describe('MovieList', () => {
     expect(cards[0].get('.has-text-weight-semibold').text()).toBe('Alien');
     expect(cards[0].get('.is-size-7').text()).toBe('1979 · watched 3×');
     expect(cards[0].get('.rating-stars').text()).toBe('★★★★½');
-    expect(cards[0].find('.tag').exists()).toBe(false);
+    expect(cards[0].find('[title="On your watchlist"]').exists()).toBe(false);
+    expect(cards[0].findAll('.card-tags .tag').map((tag) => tag.text())).toEqual([
+      'cinema',
+      'date night',
+    ]);
+    expect(cards[1].find('.card-tags').exists()).toBe(false);
     expect(cards[1].get('.is-size-7').text()).toBe('1995'); // Not watched yet.
     expect(cards[1].find('.rating-stars').exists()).toBe(false);
     expect(cards[1].get('.tag').text()).toBe('Watchlist');
@@ -280,6 +287,14 @@ describe('MovieList', () => {
       );
       await flushPromises();
       expect(page.find('.notification button').exists()).toBe(true); // Clears the filters.
+    });
+
+    it('highlights the tags of the filter on the cards', async () => {
+      const { page } = await open('/movies?tag=date%20night');
+      moviesRequest('tag=date+night&sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
+      await flushPromises();
+
+      expect(page.findAll('.card-tags .is-info').map((tag) => tag.text())).toEqual(['date night']);
     });
 
     it('offers the tags that could be loaded', async () => {
