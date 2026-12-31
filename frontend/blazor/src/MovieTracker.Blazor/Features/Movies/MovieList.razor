@@ -18,7 +18,7 @@
 
 <div class="box">
     <div class="columns is-multiline">
-        <div class="column is-12-tablet is-5-desktop">
+        <div class="column is-12-tablet is-6-desktop">
             <div class="field">
                 <label class="label" for="search">Search my movies</label>
                 <div class="control">
@@ -27,7 +27,7 @@
                 </div>
             </div>
         </div>
-        <div class="column is-4-tablet is-2-desktop">
+        <div class="column is-6-tablet is-3-desktop">
             <div class="field">
                 <label class="label" for="genre">Genre</label>
                 <div class="control">
@@ -44,7 +44,7 @@
                 </div>
             </div>
         </div>
-        <div class="column is-4-tablet is-2-desktop">
+        <div class="column is-6-tablet is-3-desktop">
             <div class="field">
                 <label class="label" for="year">Release year</label>
                 <div class="control">
@@ -54,6 +54,38 @@
             </div>
         </div>
         <div class="column is-4-tablet is-3-desktop">
+            <div class="field">
+                <label class="label" for="ratingFrom">Min rating</label>
+                <div class="control">
+                    <div class="select is-fullwidth">
+                        <select id="ratingFrom" value="@(query.RatingFrom?.ToString() ?? "")" @onchange="OnRatingFrom">
+                            <option value="">Any</option>
+                            @foreach (var option in RatingFormat.Options)
+                            {
+                                <option value="@option.Value" disabled="@(query.RatingTo is { } to && option.Value > to)">@option.Label</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="column is-4-tablet is-3-desktop">
+            <div class="field">
+                <label class="label" for="ratingTo">Max rating</label>
+                <div class="control">
+                    <div class="select is-fullwidth">
+                        <select id="ratingTo" value="@(query.RatingTo?.ToString() ?? "")" @onchange="OnRatingTo">
+                            <option value="">Any</option>
+                            @foreach (var option in RatingFormat.Options)
+                            {
+                                <option value="@option.Value" disabled="@(query.RatingFrom is { } from && option.Value < from)">@option.Label</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="column is-4-tablet is-6-desktop">
             <div class="field">
                 <label class="label" for="sort">Sort by</label>
                 <div class="control">
@@ -119,7 +151,7 @@
     {
         <div class="notification">
             No movies found.
-            @if (query.Search is { Length: > 0 } || query.GenreId is not null || query.Year is not null)
+            @if (HasFilter)
             {
                 <button class="button is-small is-ghost ml-2" @onclick="Navigation.ClearQuery">Clear filters</button>
             }
@@ -158,6 +190,10 @@ else if (loading)
 
     [SupplyParameterFromQuery(Name = "year")] public string? YearParameter { get; set; }
 
+    [SupplyParameterFromQuery(Name = "ratingFrom")] public string? RatingFrom { get; set; }
+
+    [SupplyParameterFromQuery(Name = "ratingTo")] public string? RatingTo { get; set; }
+
     [SupplyParameterFromQuery(Name = "sort")] public string? SortText { get; set; }
 
     [SupplyParameterFromQuery(Name = "page")] public string? PageText { get; set; }
@@ -177,6 +213,11 @@ else if (loading)
     /// <summary>Numbers the requests, so that the answer to an outdated one is ignored.</summary>
     private int latestLoad;
 
+    /// <summary>Whether a filter is set (the sort order and the page are none).</summary>
+    private bool HasFilter =>
+        query.Search is { Length: > 0 } || query.GenreId is not null || query.Year is not null
+        || query.RatingFrom is not null || query.RatingTo is not null;
+
     protected override void OnInitialized() => _ = LoadGenresAsync();
 
     public void Dispose()
@@ -195,7 +236,9 @@ else if (loading)
             Parse.Number(YearParameter),
             SortOptions.FirstOrDefault(option => option.Value == SortText).Value ?? MovieSort.Title,
             Parse.Number(PageText) ?? 1,
-            PageSize);
+            PageSize,
+            RatingFrom: Parse.Number(RatingFrom),
+            RatingTo: Parse.Number(RatingTo));
 
         if (loadedQuery is null || query.Search != previous.Search)
         {
@@ -291,6 +334,10 @@ else if (loading)
     private void OnYearInput(ChangeEventArgs args) => yearText = args.Value?.ToString() ?? "";
 
     private void OnYear(ChangeEventArgs args) => UpdateQuery(replace: false, ("year", args.Value?.ToString()));
+
+    private void OnRatingFrom(ChangeEventArgs args) => UpdateQuery(replace: false, ("ratingFrom", args.Value?.ToString()));
+
+    private void OnRatingTo(ChangeEventArgs args) => UpdateQuery(replace: false, ("ratingTo", args.Value?.ToString()));
 
     private void OnSort(ChangeEventArgs args) => UpdateQuery(replace: false, ("sort", args.Value?.ToString()));
 

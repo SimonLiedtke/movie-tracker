@@ -15,7 +15,7 @@
 
 <div class="box">
   <div class="columns is-multiline">
-    <div class="column is-12-tablet is-5-desktop">
+    <div class="column is-12-tablet is-6-desktop">
       <div class="field">
         <label class="label" for="search">Search my movies</label>
         <div class="control">
@@ -30,7 +30,7 @@
         </div>
       </div>
     </div>
-    <div class="column is-4-tablet is-2-desktop">
+    <div class="column is-6-tablet is-3-desktop">
       <div class="field">
         <label class="label" for="genre">Genre</label>
         <div class="control">
@@ -47,7 +47,7 @@
         </div>
       </div>
     </div>
-    <div class="column is-4-tablet is-2-desktop">
+    <div class="column is-6-tablet is-3-desktop">
       <div class="field">
         <label class="label" for="year">Release year</label>
         <div class="control">
@@ -65,6 +65,56 @@
       </div>
     </div>
     <div class="column is-4-tablet is-3-desktop">
+      <div class="field">
+        <label class="label" for="ratingFrom">Min rating</label>
+        <div class="control">
+          <div class="select is-fullwidth">
+            <select
+              id="ratingFrom"
+              [value]="query().ratingFrom ?? ''"
+              (change)="onFilter('ratingFrom', $any($event.target).value)"
+            >
+              <option value="">Any</option>
+              @for (option of ratingOptions; track option.value) {
+                <option
+                  [value]="option.value"
+                  [selected]="option.value === query().ratingFrom"
+                  [disabled]="!!query().ratingTo && option.value > query().ratingTo!"
+                >
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="column is-4-tablet is-3-desktop">
+      <div class="field">
+        <label class="label" for="ratingTo">Max rating</label>
+        <div class="control">
+          <div class="select is-fullwidth">
+            <select
+              id="ratingTo"
+              [value]="query().ratingTo ?? ''"
+              (change)="onFilter('ratingTo', $any($event.target).value)"
+            >
+              <option value="">Any</option>
+              @for (option of ratingOptions; track option.value) {
+                <option
+                  [value]="option.value"
+                  [selected]="option.value === query().ratingTo"
+                  [disabled]="!!query().ratingFrom && option.value < query().ratingFrom!"
+                >
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="column is-4-tablet is-6-desktop">
       <div class="field">
         <label class="label" for="sort">Sort by</label>
         <div class="control">
@@ -123,7 +173,7 @@
   } @else {
     <div class="notification">
       No movies found.
-      @if (query().search || query().genreId || query().year) {
+      @if (hasFilter()) {
         <button class="button is-small is-ghost" (click)="clearFilters()">Clear filters</button>
       } @else {
         Find a movie above, then log a viewing or put it on your watchlist.

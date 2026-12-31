@@ -182,6 +182,45 @@ describe('MovieList', () => {
     expect(router.currentRoute.value.query).toEqual({ sort: '-releaseDate', year: '1979' });
   });
 
+  it('shows the rating range of the URL, which cannot be reversed', async () => {
+    const { page } = await open('/movies?ratingFrom=4&ratingTo=8');
+    moviesRequest('ratingFrom=4&ratingTo=8&sort=title&page=1&pageSize=24').flush(paged([]));
+    await flushPromises();
+
+    expect(page.get<HTMLSelectElement>('#ratingFrom').element.value).toBe('4');
+    expect(page.get<HTMLSelectElement>('#ratingTo').element.value).toBe('8');
+    const disabled = (id: string) =>
+      page.findAll<HTMLOptionElement>(`#${id} option:disabled`).map((o) => o.element.value);
+    expect(disabled('ratingFrom')).toEqual(['9', '10']);
+    expect(disabled('ratingTo')).toEqual(['1', '2', '3']);
+    expect(page.find('.notification button').exists()).toBe(true); // Clears the filters.
+  });
+
+  it('filters by rating, starting again at the first page', async () => {
+    const { page, router } = await open('/movies?page=2');
+    moviesRequest('sort=title&page=2&pageSize=24').flush(
+      paged([ALIEN], { page: 2, totalCount: 30 }),
+    );
+    await flushPromises();
+
+    await page.get('#ratingFrom').setValue('7');
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ ratingFrom: '7' });
+    moviesRequest('ratingFrom=7&sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
+    await flushPromises();
+
+    await page.get('#ratingTo').setValue('9');
+    await flushPromises();
+    moviesRequest('ratingFrom=7&ratingTo=9&sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
+    await flushPromises();
+
+    await page.get('#ratingFrom').setValue('');
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ ratingTo: '9' });
+    moviesRequest('ratingTo=9&sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
+    await flushPromises();
+  });
+
   it('searches when the user has stopped typing, without piling up history entries', async () => {
     const { page, router } = await open('/movies?page=2');
     moviesRequest('sort=title&page=2&pageSize=24').flush(

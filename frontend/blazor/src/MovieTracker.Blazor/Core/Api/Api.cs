@@ -45,6 +45,8 @@ public sealed class MoviesApi(ApiClient client)
                 ("search", query.Search),
                 ("genreId", query.GenreId),
                 ("year", query.Year),
+                ("ratingFrom", query.RatingFrom),
+                ("ratingTo", query.RatingTo),
                 ("sort", query.Sort),
                 ("page", query.Page),
                 ("pageSize", query.PageSize)),

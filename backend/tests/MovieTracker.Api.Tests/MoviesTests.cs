@@ -238,6 +238,54 @@ public sealed class MoviesTests(ApiFactory factory) : ApiTestBase(factory)
     }
 
     [Theory]
+    [InlineData("ratingFrom=7", new[] { "Great", "Rewatched" })]
+    [InlineData("ratingTo=4", new[] { "Awful", "Poor" })]
+    [InlineData("ratingFrom=4&ratingTo=8", new[] { "Poor", "Rewatched" })]
+    [InlineData("ratingFrom=8&ratingTo=8", new[] { "Rewatched" })]
+    [InlineData("ratingFrom=1&ratingTo=10", new[] { "Awful", "Great", "Poor", "Rewatched" })]
+    [InlineData("ratingFrom=7&search=great", new[] { "Great" })]
+    public async Task List_filters_by_the_latest_rating(string query, string[] expectedTitles)
+    {
+        await CreateDiaryEntryAsync((await CreateMovieAsync("Awful")).Id, rating: 1);
+        await CreateDiaryEntryAsync((await CreateMovieAsync("Poor")).Id, rating: 4);
+        await CreateDiaryEntryAsync((await CreateMovieAsync("Great")).Id, rating: 10);
+        // Only the latest rating counts, and a later viewing without a rating does not hide it.
+        var rewatched = await CreateMovieAsync("Rewatched");
+        await CreateDiaryEntryAsync(rewatched.Id, watchedOn: "2026-10-02", rating: 8);
+        await CreateDiaryEntryAsync(rewatched.Id, watchedOn: "2026-10-01", rating: 2);
+        await CreateDiaryEntryAsync(rewatched.Id, watchedOn: "2026-10-03", rating: null);
+        await CreateDiaryEntryAsync((await CreateMovieAsync("Unrated")).Id, rating: null);
+        await CreateMovieAsync("Unwatched");
+
+        var result = await GetAsync<PagedResponse<MovieSummaryResponse>>($"/api/movies?{query}");
+
+        Assert.Equal(expectedTitles, result.Items.Select(movie => movie.Title));
+        Assert.Equal(expectedTitles.Length, result.TotalCount);
+    }
+
+    [Fact]
+    public async Task List_does_not_filter_by_the_ratings_of_other_users()
+    {
+        var movie = await ImportTmdbMovieAsync();
+        await CreateDiaryEntryAsync(movie.Id, rating: 9);
+        await Bob.PutAsJsonAsync($"/api/watchlist/{movie.Id}", new { }, Ct);
+
+        var response = await Bob.GetAsync("/api/movies?ratingFrom=1", Ct);
+
+        var result = await ReadAsync<PagedResponse<MovieSummaryResponse>>(response, HttpStatusCode.OK);
+        Assert.Empty(result.Items);
+    }
+
+    [Fact]
+    public async Task List_rejects_a_reversed_rating_range()
+    {
+        var response = await Client.GetAsync("/api/movies?ratingFrom=8&ratingTo=3", Ct);
+
+        var problem = await ReadValidationProblemAsync(response);
+        Assert.Contains("ratingFrom", problem.Errors.Keys);
+    }
+
+    [Theory]
     [InlineData("title", new[] { "Alien", "Blade Runner", "Close Encounters" })]
     [InlineData("-title", new[] { "Close Encounters", "Blade Runner", "Alien" })]
     [InlineData("releaseDate", new[] { "Close Encounters", "Alien", "Blade Runner" })]
@@ -296,6 +344,9 @@ public sealed class MoviesTests(ApiFactory factory) : ApiTestBase(factory)
     [InlineData("pageSize=0")]
     [InlineData("pageSize=101")]
     [InlineData("year=1869")]
+    [InlineData("ratingFrom=0")]
+    [InlineData("ratingTo=11")]
+    [InlineData("ratingFrom=high")]
     public async Task List_rejects_invalid_query_parameters(string query)
     {
         var response = await Client.GetAsync($"/api/movies?{query}", Ct);

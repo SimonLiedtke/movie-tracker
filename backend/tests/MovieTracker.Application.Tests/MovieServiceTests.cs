@@ -3,6 +3,7 @@ using MovieTracker.Application.Movies;
 using MovieTracker.Application.Tests.Fakes;
 using MovieTracker.Application.Tmdb;
 using MovieTracker.Domain.Activity;
+using MovieTracker.Domain.Diary;
 using MovieTracker.Domain.Movies;
 using MovieTracker.TestSupport;
 
@@ -62,7 +63,8 @@ public sealed class MovieServiceTests
     [Fact]
     public async Task Lists_the_movies_of_the_user_with_the_query()
     {
-        var query = new MovieListQuery("alien", GenreId: Horror, Year: 1979, MovieSort.ReleaseDate, Page: 2, PageSize: 10);
+        var query = new MovieListQuery(
+            "alien", GenreId: Horror, Year: 1979, MovieSort.ReleaseDate, Page: 2, PageSize: 10, new Rating(4), new Rating(8));
         var expected = new PagedResult<MovieSummary>([], 2, 10, 11);
         _movies.ListResult = expected;
 

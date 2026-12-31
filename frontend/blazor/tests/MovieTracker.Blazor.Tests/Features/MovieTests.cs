@@ -88,6 +88,48 @@ public class MovieListTests : AppTest
     }
 
     [Fact]
+    public async Task The_rating_range_of_the_URL_is_shown_and_cannot_be_reversed()
+    {
+        var app = await OpenAsync("/movies?ratingFrom=4&ratingTo=8");
+
+        Assert.Equal("?ratingFrom=4&ratingTo=8&sort=title&page=1&pageSize=24", Backend.Last(HttpMethod.Get, "/api/movies").Query);
+        Assert.Equal("4", app.Find("#ratingFrom").GetAttribute("value"));
+        Assert.Equal("8", app.Find("#ratingTo").GetAttribute("value"));
+        var minDisabled = app.FindAll("#ratingFrom option").Where(o => o.HasAttribute("disabled")).Select(o => o.GetAttribute("value"));
+        var maxDisabled = app.FindAll("#ratingTo option").Where(o => o.HasAttribute("disabled")).Select(o => o.GetAttribute("value"));
+        Assert.Equal(["9", "10"], minDisabled);
+        Assert.Equal(["1", "2", "3"], maxDisabled);
+    }
+
+    [Fact]
+    public async Task Choosing_a_rating_range_goes_back_to_the_first_page()
+    {
+        var app = await OpenAsync("/movies?page=3&search=a");
+
+        app.Find("#ratingFrom").Change("7");
+        Assert.Equal("/movies?search=a&ratingFrom=7", CurrentUrl);
+
+        app.Find("#ratingTo").Change("9");
+        Assert.Equal("/movies?search=a&ratingFrom=7&ratingTo=9", CurrentUrl);
+
+        app.Find("#ratingFrom").Change("");
+        Assert.Equal("/movies?search=a&ratingTo=9", CurrentUrl);
+    }
+
+    [Theory]
+    [InlineData("/movies?ratingFrom=9")]
+    [InlineData("/movies?ratingTo=2")]
+    public async Task Nothing_found_in_a_rating_range_offers_to_clear_the_filters(string url)
+    {
+        Backend.Get("/api/movies", Samples.Page<MovieSummary>([], pageSize: 24));
+        var app = await OpenAsync(url);
+
+        app.WaitForAssertion(() => app.Find(".notification button").Click());
+
+        Assert.Equal("/movies", CurrentUrl);
+    }
+
+    [Fact]
     public async Task Typing_a_search_waits_for_a_pause_and_replaces_the_history_entry()
     {
         var app = await OpenAsync("/movies");

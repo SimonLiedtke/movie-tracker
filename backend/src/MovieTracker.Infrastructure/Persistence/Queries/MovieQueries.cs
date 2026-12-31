@@ -44,6 +44,20 @@ internal static class MovieQueries
              EF.Functions.ILike(EF.Functions.Unaccent(movie.OriginalTitle), EF.Functions.Unaccent(pattern), LikeEscapeCharacter)));
     }
 
+    /// <summary>
+    /// Movies whose latest rating by the user, the one the movie list shows, is one of these. Earlier ratings do not
+    /// count, and movies the user has not rated do not match.
+    /// </summary>
+    public static IQueryable<Movie> WithLatestRatingIn(
+        this IQueryable<Movie> movies, Rating[] ratings, MovieTrackerDbContext db, Guid userId) =>
+        movies.Where(movie => ratings.Contains(
+            db.DiaryEntries
+                .Where(entry => entry.MovieId == movie.Id && entry.UserId == userId && entry.Rating != null)
+                .OrderByDescending(entry => entry.WatchedOn)
+                .ThenByDescending(entry => entry.CreatedAt)
+                .Select(entry => entry.Rating)
+                .FirstOrDefault()!.Value));
+
     /// <summary>Watchlist items that match the filter.</summary>
     public static IQueryable<WatchlistItem> Matching(
         this IQueryable<WatchlistItem> items, WatchlistFilter filter, MovieTrackerDbContext db)

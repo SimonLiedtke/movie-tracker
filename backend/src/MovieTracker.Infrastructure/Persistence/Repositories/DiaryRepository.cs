@@ -44,12 +44,7 @@ internal sealed class DiaryRepository(MovieTrackerDbContext db) : IDiaryReposito
 
         if (filter.RatingFrom is not null || filter.RatingTo is not null)
         {
-            // Rating is value-converted, so EF Core can only compare it for equality: list the ratings in the range.
-            var lowest = filter.RatingFrom?.HalfStars ?? Rating.MinHalfStars;
-            var highest = filter.RatingTo?.HalfStars ?? Rating.MaxHalfStars;
-            var ratings = Enumerable.Range(lowest, Math.Max(0, highest - lowest + 1))
-                .Select(halfStars => new Rating(halfStars))
-                .ToArray();
+            var ratings = RatingRange.Between(filter.RatingFrom, filter.RatingTo);
             entries = entries.Where(entry => ratings.Contains(entry.Rating!.Value));
         }
 

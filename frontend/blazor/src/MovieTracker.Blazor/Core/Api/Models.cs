@@ -78,13 +78,17 @@ public static class MovieSort
     public const string CreatedAtDescending = "-createdAt";
 }
 
+/// <param name="RatingFrom">Only movies whose latest rating is at least this, in half stars (1-10). Unrated movies do not match.</param>
+/// <param name="RatingTo">Only movies whose latest rating is at most this, in half stars (1-10). Unrated movies do not match.</param>
 public sealed record MovieQuery(
     string? Search = null,
     int? GenreId = null,
     int? Year = null,
     string? Sort = null,
     int? Page = null,
-    int? PageSize = null);
+    int? PageSize = null,
+    int? RatingFrom = null,
+    int? RatingTo = null);
 
 /// <param name="Rating">Half stars: 1 = 0.5 stars, 10 = 5 stars.</param>
 /// <param name="Tags">Normalized by the server: lower case, alphabetical.</param>

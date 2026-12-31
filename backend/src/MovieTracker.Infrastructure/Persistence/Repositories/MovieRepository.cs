@@ -27,6 +27,11 @@ internal sealed class MovieRepository(MovieTrackerDbContext db) : IMovieReposito
             movies = movies.Where(movie => movie.ReleaseDate >= firstDay && movie.ReleaseDate < firstDayOfNextYear);
         }
 
+        if (query.RatingFrom is not null || query.RatingTo is not null)
+        {
+            movies = movies.WithLatestRatingIn(RatingRange.Between(query.RatingFrom, query.RatingTo), db, userId);
+        }
+
         var ordered = query.Sort switch
         {
             MovieSort.TitleDescending => movies.OrderByDescending(movie => movie.Title),
