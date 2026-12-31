@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createApi } from '../../core/api/api';
 import { createHttp } from '../../core/api/http';
 import type { Statistics as StatisticsData } from '../../core/api/models';
+import { statisticsProps } from '../../route-props';
 import { useFakeBackend } from '../../test/fake-backend';
 import { mountRoute } from '../../test/services';
 import Statistics from './Statistics.vue';
@@ -81,10 +82,10 @@ const EMPTY: StatisticsData = statistics({
 describe('Statistics', () => {
   const backend = useFakeBackend();
 
-  const open = () =>
+  const open = (url = '/statistics') =>
     mountRoute(
-      '/statistics',
-      { path: '/statistics', component: Statistics },
+      url,
+      { path: '/statistics', component: Statistics, props: statisticsProps },
       { api: createApi(createHttp()) },
     );
 
@@ -145,6 +146,125 @@ describe('Statistics', () => {
     expect(monthBars[1]).toEqual({ value: '0', max: '3' });
     expect(bars(page, 'ratings')).toHaveLength(10);
     expect(text(page)).toContain('March 2026');
+  });
+
+  const period = (page: VueWrapper) => page.get<HTMLSelectElement>('#period');
+  const tagButton = (page: VueWrapper, label: string) =>
+    page
+      .findAll(
+        '[aria-labelledby="tag-filter-label"] button, [aria-labelledby="tag-match-label"] button',
+      )
+      .find((button) => button.text() === label)!;
+  const MONTHS_URL = '/api/statistics/viewings-per-month';
+
+  async function answerMonths(query: string, ...viewings: number[]) {
+    await flushPromises();
+    backend.expectOne(MONTHS_URL + query).flush(months(...viewings));
+    await flushPromises();
+  }
+
+  it('shows the viewings per month of a year or of all time', async () => {
+    const { page, router } = await open();
+    const totals = { ...statistics().totals, firstViewingOn: '2024-05-01' };
+    backend.expectOne('/api/statistics').flush(statistics({ totals }));
+    await flushPromises();
+    expect(
+      period(page)
+        .findAll('option')
+        .map((option) => option.text()),
+    ).toEqual(['This year', 'All time', '2025', '2024']);
+
+    await period(page).setValue('2025');
+    await answerMonths('?period=2025', 4, 2);
+    expect(router.currentRoute.value.fullPath).toBe('/statistics?period=2025');
+    expect(bars(page, 'months')).toEqual([
+      { value: '4', max: '4' },
+      { value: '2', max: '4' },
+    ]);
+
+    await period(page).setValue('allTime');
+    await answerMonths('?period=allTime', 5);
+    expect(bars(page, 'months')).toEqual([{ value: '5', max: '5' }]);
+
+    // The statistics have the months of this year already, so nothing is requested.
+    await period(page).setValue('');
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe('/statistics');
+    expect(bars(page, 'months').length).toBe(12);
+  });
+
+  it('counts the viewings per month with any or all of several tags', async () => {
+    const { page, router } = await open();
+    backend.expectOne('/api/statistics').flush(
+      statistics({
+        tags: ['cinema', 'horror'].map((tag) => ({ tag, viewings: 2, averageRating: null })),
+      }),
+    );
+    await flushPromises();
+
+    await tagButton(page, 'horror').trigger('click');
+    await answerMonths('?tag=horror', 2);
+    await tagButton(page, 'cinema').trigger('click');
+    await answerMonths('?tag=cinema&tag=horror', 3);
+    expect(tagButton(page, 'cinema').attributes('aria-pressed')).toBe('true');
+    await tagButton(page, 'All of them').trigger('click');
+    await answerMonths('?tag=cinema&tag=horror&tagMatch=all', 1);
+
+    expect(bars(page, 'months')).toEqual([{ value: '1', max: '1' }]);
+    expect(router.currentRoute.value.fullPath).toBe(
+      '/statistics?tag=cinema&tag=horror&tagMatch=all',
+    );
+    // The filters are those of this chart only.
+    expect(find(page, 'viewings').text()).toBe('12');
+  });
+
+  it('takes the filters of the viewings per month from the URL', async () => {
+    const { page } = await open('/statistics?period=2019&tag=cinema');
+    backend.expectOne('/api/statistics').flush(statistics());
+    await answerMonths('?period=2019&tag=cinema', 7);
+
+    expect(period(page).element.value).toBe('2019');
+    expect(tagButton(page, 'cinema').attributes('aria-pressed')).toBe('true');
+    expect(bars(page, 'months')).toEqual([{ value: '7', max: '7' }]);
+  });
+
+  it('ignores the answer to outdated filters', async () => {
+    const totals = { ...statistics().totals, firstViewingOn: '2025-05-01' };
+    const page = await openWith(statistics({ totals }));
+    await period(page).setValue('2025');
+    await flushPromises();
+    const outdated = backend.expectOne(MONTHS_URL + '?period=2025');
+    await period(page).setValue('allTime');
+    await answerMonths('?period=allTime', 5);
+
+    outdated.flush(months(1, 1));
+    await flushPromises();
+
+    expect(bars(page, 'months')).toEqual([{ value: '5', max: '5' }]);
+  });
+
+  it('ignores a period it does not know', async () => {
+    const { page } = await open('/statistics?period=forever');
+    backend.expectOne('/api/statistics').flush(statistics());
+    await flushPromises();
+
+    expect(period(page).element.value).toBe('');
+    expect(bars(page, 'months').length).toBe(12);
+  });
+
+  it('reports that the filtered months cannot be loaded, and keeps the rest', async () => {
+    const page = await openWith(statistics());
+
+    await tagButton(page, 'cinema').trigger('click');
+    await flushPromises();
+    backend
+      .expectOne(MONTHS_URL + '?tag=cinema')
+      .flush({ title: 'Server error' }, { status: 500, statusText: 'Server Error' });
+    await flushPromises();
+
+    expect(page.find('.notification.is-danger').exists()).toBe(true);
+    expect(bars(page, 'months')).toEqual([]);
+    expect(bars(page, 'ratings').length).toBe(10);
   });
 
   it('shows genres and tags with their own average rating', async () => {

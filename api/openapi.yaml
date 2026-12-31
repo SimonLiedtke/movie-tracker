@@ -709,7 +709,7 @@ paths:
       operationId: getStatistics
       summary: What the user's diary adds up to
       description: |
-        The user's own totals, their viewings per month over the last twelve months, how often they gave each
+        The user's own totals, their viewings per month of this year so far, how often they gave each
         rating, and the genres and tags of what they watched. Counted over their own viewings only.
       responses:
         '200':
@@ -717,6 +717,37 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Statistics' }
+
+  /api/statistics/viewings-per-month:
+    get:
+      tags: [Statistics]
+      operationId: getViewingsPerMonth
+      summary: The user's viewings per month, for a period and tags
+      description: |
+        Like `viewingsPerMonth` of the statistics, but for a chosen period and only for viewings with certain tags.
+        The tags decide which viewings are counted, not which months are listed: a month without a match is a zero.
+      parameters:
+        - name: period
+          in: query
+          description: |
+            `thisYear` (from January to this month), `allTime` (from the month of the first viewing in
+            the diary to this one) or a year, e.g. `2025`. Months that have not begun yet are left out.
+          schema:
+            type: string
+            pattern: '^(thisYear|allTime|[1-9][0-9]{3})$'
+            default: thisYear
+          example: '2025'
+        - $ref: '#/components/parameters/TagFilter'
+        - $ref: '#/components/parameters/TagMatch'
+      responses:
+        '200':
+          description: The months of the period, oldest first, including the ones without a viewing
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MonthlyViewings' }
+        '400': { $ref: '#/components/responses/ValidationError' }
 
   /api/imports/letterboxd:
     post:
@@ -1186,7 +1217,7 @@ components:
         totals: { $ref: '#/components/schemas/ViewingTotals' }
         viewingsPerMonth:
           type: array
-          description: The last twelve months, oldest first, including the ones without a viewing.
+          description: The months of this year so far, oldest first, including the ones without a viewing.
           items: { $ref: '#/components/schemas/MonthlyViewings' }
         ratings:
           type: array

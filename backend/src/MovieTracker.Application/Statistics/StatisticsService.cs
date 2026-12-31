@@ -7,9 +7,6 @@ namespace MovieTracker.Application.Statistics;
 /// </summary>
 public sealed class StatisticsService(IStatisticsRepository statistics, TimeProvider timeProvider)
 {
-    /// <summary>The months <see cref="StatisticsView.ViewingsPerMonth"/> covers: this one and the eleven before it.</summary>
-    public const int Months = 12;
-
     /// <summary>
     /// The runtime bands of <see cref="StatisticsView.Runtimes"/>: from (included) and to (excluded), so a movie of
     /// exactly two hours is in the band that starts at 120. The last one is open-ended.
@@ -23,7 +20,7 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
 
         return new StatisticsView(
             Totals(viewings, today),
-            PerMonth(viewings, today),
+            PerMonth(viewings, CalendarYear(today.Year, viewings, today)),
             PerRating(viewings),
             PerGenre(viewings),
             viewings.Count(viewing => viewing.GenreNames.Count == 0),
@@ -32,6 +29,52 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
             PerRuntime(viewings),
             PerTag(viewings));
     }
+
+    /// <summary>
+    /// The viewings per month like <see cref="StatisticsView.ViewingsPerMonth"/>, but for the period and the tags of
+    /// the filter. The tags decide what is counted, not which months there are: a month without a match is a zero.
+    /// </summary>
+    public async Task<IReadOnlyList<MonthlyViewings>> GetViewingsPerMonthAsync(
+        Guid userId, MonthlyViewingsFilter filter, CancellationToken cancellationToken)
+    {
+        var viewings = await statistics.ListViewingsAsync(userId, cancellationToken);
+        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+
+        return PerMonth(
+            viewings.Where(viewing => HasTags(viewing, filter)),
+            filter.Period switch
+            {
+                MonthsPeriod.AllTime => AllTime(viewings, today),
+                MonthsPeriod.CalendarYear(var year) => CalendarYear(year, viewings, today),
+                _ => CalendarYear(today.Year, viewings, today),
+            });
+    }
+
+    private static bool HasTags(ViewingFact viewing, MonthlyViewingsFilter filter) =>
+        filter.Tags.Count == 0
+        || (filter.TagMatch == TagMatch.All
+            ? filter.Tags.All(viewing.Tags.Contains)
+            : filter.Tags.Any(viewing.Tags.Contains));
+
+    private static (DateOnly First, DateOnly Last) AllTime(IReadOnlyList<ViewingFact> viewings, DateOnly today) =>
+        (viewings.Select(viewing => MonthOf(viewing.WatchedOn)).Append(MonthOf(today)).Min(), LatestMonth(viewings, today));
+
+    /// <summary>The months that have not begun yet are left out: they are no gaps.</summary>
+    private static (DateOnly First, DateOnly Last) CalendarYear(
+        int year, IReadOnlyList<ViewingFact> viewings, DateOnly today)
+    {
+        var december = new DateOnly(year, 12, 1);
+        var latest = LatestMonth(viewings, today);
+        return (new DateOnly(year, 1, 1), december < latest ? december : latest);
+    }
+
+    /// <summary>
+    /// This month, or the next one if something was logged in it already: where the user is, it can be tomorrow.
+    /// </summary>
+    private static DateOnly LatestMonth(IReadOnlyList<ViewingFact> viewings, DateOnly today) =>
+        viewings.Select(viewing => MonthOf(viewing.WatchedOn)).Append(MonthOf(today)).Max();
+
+    private static DateOnly MonthOf(DateOnly day) => new(day.Year, day.Month, 1);
 
     private static ViewingTotals Totals(IReadOnlyList<ViewingFact> viewings, DateOnly today)
     {
@@ -55,16 +98,18 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
     }
 
     /// <summary>The months in order, including the ones nothing was watched in: a gap is part of the picture.</summary>
-    private static IReadOnlyList<MonthlyViewings> PerMonth(IReadOnlyList<ViewingFact> viewings, DateOnly today)
+    /// <param name="months">The first and the last month, both included. None if the last is before the first.</param>
+    private static IReadOnlyList<MonthlyViewings> PerMonth(
+        IEnumerable<ViewingFact> viewings, (DateOnly First, DateOnly Last) months)
     {
-        var first = new DateOnly(today.Year, today.Month, 1).AddMonths(-(Months - 1));
+        var (first, last) = months;
         var counts = viewings
-            .Where(viewing => viewing.WatchedOn >= first)
-            .GroupBy(viewing => new DateOnly(viewing.WatchedOn.Year, viewing.WatchedOn.Month, 1))
+            .GroupBy(viewing => MonthOf(viewing.WatchedOn))
             .ToDictionary(group => group.Key, group => group.Count());
+        var length = (last.Year - first.Year) * 12 + last.Month - first.Month + 1;
 
         return Enumerable
-            .Range(0, Months)
+            .Range(0, Math.Max(0, length))
             .Select(offset => first.AddMonths(offset))
             .Select(month => new MonthlyViewings(month, counts.GetValueOrDefault(month)))
             .ToList();

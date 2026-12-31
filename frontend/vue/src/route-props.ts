@@ -73,6 +73,13 @@ export const watchlistProps = (route: RouteLocationNormalized) => ({
   page: queryString(route.query['page']),
 });
 
+/** The filters of the viewings per month of the statistics. */
+export const statisticsProps = (route: RouteLocationNormalized) => ({
+  period: queryString(route.query['period']),
+  tag: queryStrings(route.query['tag']),
+  tagMatch: queryString(route.query['tagMatch']),
+});
+
 /** The page of the activity log. */
 export const activityLogProps = (route: RouteLocationNormalized) => ({
   page: queryString(route.query['page']),

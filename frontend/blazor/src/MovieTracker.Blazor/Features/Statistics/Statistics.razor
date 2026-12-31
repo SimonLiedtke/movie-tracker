@@ -3,6 +3,7 @@
 @* The component is named after the page, so the model of the same name is reached under an alias. *@
 @using StatisticsData = MovieTracker.Blazor.Core.Api.Statistics
 @inject Api Api
+@inject NavigationManager Navigation
 
 <PageTitle>Statistics · Movie Tracker</PageTitle>
 
@@ -75,19 +76,42 @@
         </p>
 
         <h2 class="title is-5">Viewings per month</h2>
-        <div class="box" data-test="months">
-            @foreach (var month in data.ViewingsPerMonth)
-            {
-                <div class="mb-3">
-                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-                        <span>@Dates.FormatMonth(month.Month)</span>
-                        <span>@month.Viewings</span>
+        <div class="box">
+            <div class="field">
+                <label class="label" for="period">Period</label>
+                <div class="control">
+                    <div class="select">
+                        <select id="period" value="@(query.Period ?? "")" @onchange="OnPeriod">
+                            <option value="">This year</option>
+                            <option value="@AllTime">All time</option>
+                            @foreach (var year in Years(data))
+                            {
+                                <option value="@year" @key="year">@year</option>
+                            }
+                        </select>
                     </div>
-                    <progress class="progress is-small is-link" value="@month.Viewings" max="@Most(data.ViewingsPerMonth.Select(row => row.Viewings))">
-                        @month.Viewings
-                    </progress>
                 </div>
-            }
+            </div>
+            <TagFilter Available="data.Tags.Select(tag => tag.Tag)" Selected="query.Tag ?? []" OnChange="OnTags"
+                       Match="query.TagMatch ?? TagMatch.Any" Items="viewings" OnMatchChange="OnTagMatch" />
+            <div data-test="months" aria-busy="@(loadingMonths ? "true" : "false")">
+                @{
+                    var months = HasFilter(shownQuery) ? filteredMonths : data.ViewingsPerMonth;
+                    var mostPerMonth = Most(months.Select(row => row.Viewings));
+                }
+                @foreach (var month in months)
+                {
+                    <div class="mb-3">
+                        <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                            <span>@Dates.FormatMonth(month.Month)</span>
+                            <span>@month.Viewings</span>
+                        </div>
+                        <progress class="progress is-small is-link" value="@month.Viewings" max="@mostPerMonth">
+                            @month.Viewings
+                        </progress>
+                    </div>
+                }
+            </div>
         </div>
 
         <h2 class="title is-5">Ratings</h2>
@@ -218,6 +242,27 @@
     /// <summary>How many tags are shown at first: enough to see a habit, few enough to read.</summary>
     private const int TopTags = 10;
 
+    private const string AllTime = "allTime";
+
+    // The filters of the viewings per month, from the URL's query parameters.
+    [SupplyParameterFromQuery(Name = "period")] public string? Period { get; set; }
+
+    [SupplyParameterFromQuery(Name = "tag")] public string[]? Tag { get; set; }
+
+    [SupplyParameterFromQuery(Name = "tagMatch")] public string? TagMatchText { get; set; }
+
+    /// <summary>The filters of the viewings per month; the rest of the page is about the whole diary.</summary>
+    private MonthlyViewingsQuery query = new();
+
+    /// <summary>The filters of the months that are shown, which lag behind <see cref="query"/> while loading.</summary>
+    private MonthlyViewingsQuery shownQuery = new();
+    private IReadOnlyList<MonthlyViewings> filteredMonths = [];
+    private string? loadedKey;
+    private bool loadingMonths;
+
+    /// <summary>Numbers the requests, so that the answer to an outdated one is ignored.</summary>
+    private int latestLoad;
+
     private bool showAllTags;
     private StatisticsData? statistics;
     private bool loading = true;
@@ -258,4 +303,86 @@
             loading = false;
         }
     }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        query = new MonthlyViewingsQuery(
+            ParsePeriod(Period), Tags.Filter(Tag), TagMatchText == "all" ? TagMatch.All : null);
+
+        // What the request depends on: the match mode means nothing without tags.
+        var key = $"{query.Period}|{(query.Tag is null ? null : query.TagMatch)}|{string.Join(',', query.Tag ?? [])}";
+        if (key == loadedKey)
+        {
+            return;
+        }
+
+        loadedKey = key;
+        await LoadMonthsAsync(query);
+    }
+
+    /// <summary>Loads the months of the filters. Without any, the statistics have them already.</summary>
+    private async Task LoadMonthsAsync(MonthlyViewingsQuery wanted)
+    {
+        var thisLoad = ++latestLoad;
+        IReadOnlyList<MonthlyViewings> loaded = [];
+        ApiError? failed = null;
+        if (HasFilter(wanted))
+        {
+            loadingMonths = true;
+            try
+            {
+                loaded = await Api.Statistics.ViewingsPerMonthAsync(wanted);
+            }
+            catch (Exception failure)
+            {
+                failed = ApiError.From(failure);
+            }
+
+            if (thisLoad != latestLoad)
+            {
+                return;
+            }
+        }
+
+        error = failed ?? error;
+        filteredMonths = loaded;
+        shownQuery = wanted;
+        loadingMonths = false;
+    }
+
+    private static bool HasFilter(MonthlyViewingsQuery filters) => filters.Period is not null || filters.Tag is not null;
+
+    /// <summary>
+    /// The period of a URL. Anything else is dropped: the API answers 400 for a value it does not know. This year
+    /// is the default, so it needs no parameter.
+    /// </summary>
+    private static string? ParsePeriod(string? value) =>
+        value == AllTime || value is { Length: 4 } && value[0] != '0' && value.All(char.IsAsciiDigit) ? value : null;
+
+    /// <summary>
+    /// The years the diary covers, newest first, without this one: "This year" stands for it. The selected one is
+    /// offered even if nothing was logged in it, so that the field shows what the URL says.
+    /// </summary>
+    private IEnumerable<string> Years(StatisticsData data)
+    {
+        IEnumerable<int> years = data.Totals is { FirstViewingOn: { } first, LastViewingOn: { } last }
+            ? Enumerable.Range(first.Year, last.Year - first.Year + 1)
+            : [];
+        // The year of the server, which decides what "this year" is.
+        years = years.Except(data.ViewingsPerMonth.Take(1).Select(month => month.Month.Year));
+        if (query.Period is { } period && period != AllTime)
+        {
+            years = years.Append(int.Parse(period, CultureInfo.InvariantCulture));
+        }
+
+        return years.Distinct().OrderDescending().Select(year => year.ToString(CultureInfo.InvariantCulture));
+    }
+
+    private void OnPeriod(ChangeEventArgs args) => Navigation.NavigateWith(("period", args.Value?.ToString()));
+
+    private void OnTags(IReadOnlyList<string> tags) => Navigation.NavigateWith(("tag", tags));
+
+    private void OnTagMatch(TagMatch match) =>
+        // "any" is the default, so it needs no parameter.
+        Navigation.NavigateWith(("tagMatch", match == TagMatch.All ? "all" : null));
 }

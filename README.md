@@ -142,8 +142,12 @@ error.
   average rating, and the longest and current streak of days with a viewing. A streak counts a day once, however
   much was watched on it, and the current one still counts yesterday, so it does not look broken every morning
   until something is logged.
-- **Viewings per month**, over the last twelve months including the current one. Months without a viewing are
+- **Viewings per month**, over this year up to the current month. Months without a viewing are
   part of the answer, since a gap is part of the picture. The totals above are not limited to these months.
+  The chart can also show another year or all time (since the first viewing), and only viewings with any or all of
+  several tags: `/statistics?period=2025&tag=cinema&tag=horror&tagMatch=all`, with `period=allTime` for all time.
+  These filters are in the URL and apply to this chart only; the other numbers stay those of the whole diary.
+  A filtered chart comes from `GET /api/statistics/viewings-per-month`, which takes the same parameters.
 - **How often each rating was given**, over all ten half-star steps, including the ones never given: an empty bar
   is what makes the shape readable.
 - **The decades** the watched movies came out in, from the oldest watched decade to the newest. The decades in
