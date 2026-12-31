@@ -45,7 +45,8 @@ function parseQuery(params: ParamMap): MovieQuery {
   return {
     search: params.get('search') ?? undefined,
     genreId: number('genreId'),
-    year: number('year'),
+    yearFrom: number('yearFrom'),
+    yearTo: number('yearTo'),
     ratingFrom: number('ratingFrom'),
     ratingTo: number('ratingTo'),
     sort: SORT_OPTIONS.some((option) => option.value === sort) ? sort! : 'title',
@@ -80,8 +81,8 @@ export class MovieList {
   });
   /** Whether a filter is set (the sort order and the page are none). */
   protected readonly hasFilter = computed(() => {
-    const { search, genreId, year, ratingFrom, ratingTo } = this.query();
-    return !!(search || genreId || year || ratingFrom || ratingTo);
+    const { search, genreId, yearFrom, yearTo, ratingFrom, ratingTo } = this.query();
+    return !!(search || genreId || yearFrom || yearTo || ratingFrom || ratingTo);
   });
   protected readonly result = signal<PagedResponse<MovieSummary> | null>(null);
   protected readonly loading = signal(true);
@@ -125,7 +126,7 @@ export class MovieList {
   }
 
   protected onFilter(
-    key: 'genreId' | 'year' | 'ratingFrom' | 'ratingTo' | 'sort',
+    key: 'genreId' | 'yearFrom' | 'yearTo' | 'ratingFrom' | 'ratingTo' | 'sort',
     value: string,
   ): void {
     this.updateQuery({ [key]: value || undefined });

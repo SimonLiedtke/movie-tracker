@@ -64,7 +64,8 @@ public sealed class MovieServiceTests
     public async Task Lists_the_movies_of_the_user_with_the_query()
     {
         var query = new MovieListQuery(
-            "alien", GenreId: Horror, Year: 1979, MovieSort.ReleaseDate, Page: 2, PageSize: 10, new Rating(4), new Rating(8));
+            "alien", GenreId: Horror, Year: 1979, MovieSort.ReleaseDate, Page: 2, PageSize: 10, new Rating(4), new Rating(8),
+            YearFrom: 1970, YearTo: 1989);
         var expected = new PagedResult<MovieSummary>([], 2, 10, 11);
         _movies.ListResult = expected;
 

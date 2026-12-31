@@ -78,12 +78,15 @@ public static class MovieSort
     public const string CreatedAtDescending = "-createdAt";
 }
 
+/// <param name="YearFrom">Only movies released in this year or later. Movies without a release date do not match.</param>
+/// <param name="YearTo">Only movies released in this year or earlier. Movies without a release date do not match.</param>
 /// <param name="RatingFrom">Only movies whose latest rating is at least this, in half stars (1-10). Unrated movies do not match.</param>
 /// <param name="RatingTo">Only movies whose latest rating is at most this, in half stars (1-10). Unrated movies do not match.</param>
 public sealed record MovieQuery(
     string? Search = null,
     int? GenreId = null,
-    int? Year = null,
+    int? YearFrom = null,
+    int? YearTo = null,
     string? Sort = null,
     int? Page = null,
     int? PageSize = null,

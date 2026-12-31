@@ -27,6 +27,19 @@ internal sealed class MovieRepository(MovieTrackerDbContext db) : IMovieReposito
             movies = movies.Where(movie => movie.ReleaseDate >= firstDay && movie.ReleaseDate < firstDayOfNextYear);
         }
 
+        // Comparing a missing release date is never true: such movies are left out if a bound is set.
+        if (query.YearFrom is { } yearFrom)
+        {
+            var start = new DateOnly(yearFrom, 1, 1);
+            movies = movies.Where(movie => movie.ReleaseDate >= start);
+        }
+
+        if (query.YearTo is { } yearTo)
+        {
+            var end = new DateOnly(yearTo, 12, 31);
+            movies = movies.Where(movie => movie.ReleaseDate <= end);
+        }
+
         if (query.RatingFrom is not null || query.RatingTo is not null)
         {
             movies = movies.WithLatestRatingIn(RatingRange.Between(query.RatingFrom, query.RatingTo), db, userId);

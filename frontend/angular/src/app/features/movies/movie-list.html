@@ -49,22 +49,55 @@
     </div>
     <div class="column is-6-tablet is-3-desktop">
       <div class="field">
-        <label class="label" for="year">Release year</label>
+        <label class="label" for="sort">Sort by</label>
+        <div class="control">
+          <div class="select is-fullwidth">
+            <select id="sort" (change)="onFilter('sort', $any($event.target).value)">
+              @for (option of sortOptions; track option.value) {
+                <option [value]="option.value" [selected]="option.value === query().sort">
+                  {{ option.label }}
+                </option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="column is-3-tablet">
+      <div class="field">
+        <label class="label" for="yearFrom">Year from</label>
         <div class="control">
           <input
-            id="year"
+            id="yearFrom"
             class="input"
             type="number"
             min="1870"
-            max="2100"
+            [max]="query().yearTo ?? 2100"
             placeholder="Any"
-            [value]="query().year ?? ''"
-            (change)="onFilter('year', $any($event.target).value)"
+            [value]="query().yearFrom ?? ''"
+            (change)="onFilter('yearFrom', $any($event.target).value)"
           />
         </div>
       </div>
     </div>
-    <div class="column is-4-tablet is-3-desktop">
+    <div class="column is-3-tablet">
+      <div class="field">
+        <label class="label" for="yearTo">Year until</label>
+        <div class="control">
+          <input
+            id="yearTo"
+            class="input"
+            type="number"
+            [min]="query().yearFrom ?? 1870"
+            max="2100"
+            placeholder="Any"
+            [value]="query().yearTo ?? ''"
+            (change)="onFilter('yearTo', $any($event.target).value)"
+          />
+        </div>
+      </div>
+    </div>
+    <div class="column is-3-tablet">
       <div class="field">
         <label class="label" for="ratingFrom">Min rating</label>
         <div class="control">
@@ -89,7 +122,7 @@
         </div>
       </div>
     </div>
-    <div class="column is-4-tablet is-3-desktop">
+    <div class="column is-3-tablet">
       <div class="field">
         <label class="label" for="ratingTo">Max rating</label>
         <div class="control">
@@ -106,22 +139,6 @@
                   [selected]="option.value === query().ratingTo"
                   [disabled]="!!query().ratingFrom && option.value < query().ratingFrom!"
                 >
-                  {{ option.label }}
-                </option>
-              }
-            </select>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="column is-4-tablet is-6-desktop">
-      <div class="field">
-        <label class="label" for="sort">Sort by</label>
-        <div class="control">
-          <div class="select is-fullwidth">
-            <select id="sort" (change)="onFilter('sort', $any($event.target).value)">
-              @for (option of sortOptions; track option.value) {
-                <option [value]="option.value" [selected]="option.value === query().sort">
                   {{ option.label }}
                 </option>
               }

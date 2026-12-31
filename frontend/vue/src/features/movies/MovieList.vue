@@ -36,7 +36,8 @@ const SORT_OPTIONS: { value: MovieSort; label: string }[] = [
 const props = defineProps<{
   search?: string;
   genreId?: string;
-  year?: string;
+  yearFrom?: string;
+  yearTo?: string;
   ratingFrom?: string;
   ratingTo?: string;
   sort?: string;
@@ -52,7 +53,8 @@ const number = (value: string | undefined) =>
 const query = computed<MovieQuery>(() => ({
   search: props.search,
   genreId: number(props.genreId),
-  year: number(props.year),
+  yearFrom: number(props.yearFrom),
+  yearTo: number(props.yearTo),
   ratingFrom: number(props.ratingFrom),
   ratingTo: number(props.ratingTo),
   sort: SORT_OPTIONS.find((option) => option.value === props.sort)?.value ?? 'title',
@@ -62,8 +64,8 @@ const query = computed<MovieQuery>(() => ({
 
 /** Whether a filter is set (the sort order and the page are none). */
 const hasFilter = computed(() => {
-  const { search, genreId, year, ratingFrom, ratingTo } = query.value;
-  return !!(search || genreId || year || ratingFrom || ratingTo);
+  const { search, genreId, yearFrom, yearTo, ratingFrom, ratingTo } = query.value;
+  return !!(search || genreId || yearFrom || yearTo || ratingFrom || ratingTo);
 });
 
 const genres = ref<Genre[]>([]);
@@ -105,14 +107,19 @@ watch(query, load, { immediate: true });
 
 // The fields show the URL's values, but keep what the user types until the URL has caught up.
 const searchText = ref(query.value.search ?? '');
-const yearText = ref(String(query.value.year ?? ''));
+const yearFromText = ref(String(query.value.yearFrom ?? ''));
+const yearToText = ref(String(query.value.yearTo ?? ''));
 watch(
   () => query.value.search,
   (search) => (searchText.value = search ?? ''),
 );
 watch(
-  () => query.value.year,
-  (year) => (yearText.value = String(year ?? '')),
+  () => query.value.yearFrom,
+  (year) => (yearFromText.value = String(year ?? '')),
+);
+watch(
+  () => query.value.yearTo,
+  (year) => (yearToText.value = String(year ?? '')),
 );
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -129,7 +136,7 @@ function onSearch(value: string): void {
 }
 
 function onFilter(
-  key: 'genreId' | 'year' | 'ratingFrom' | 'ratingTo' | 'sort',
+  key: 'genreId' | 'yearFrom' | 'yearTo' | 'ratingFrom' | 'ratingTo' | 'sort',
   value: string,
 ): void {
   updateQuery({ [key]: value || undefined });
@@ -216,23 +223,63 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
       </div>
       <div class="column is-6-tablet is-3-desktop">
         <div class="field">
-          <label class="label" for="year">Release year</label>
+          <label class="label" for="sort">Sort by</label>
+          <div class="control">
+            <div class="select is-fullwidth">
+              <select
+                id="sort"
+                @change="onFilter('sort', ($event.target as HTMLSelectElement).value)"
+              >
+                <option
+                  v-for="option in SORT_OPTIONS"
+                  :key="option.value"
+                  :value="option.value"
+                  :selected="option.value === query.sort"
+                >
+                  {{ option.label }}
+                </option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="column is-3-tablet">
+        <div class="field">
+          <label class="label" for="yearFrom">Year from</label>
           <div class="control">
             <input
-              id="year"
+              id="yearFrom"
               class="input"
               type="number"
               min="1870"
-              max="2100"
+              :max="query.yearTo ?? 2100"
               placeholder="Any"
-              :value="yearText"
-              @input="yearText = ($event.target as HTMLInputElement).value"
-              @change="onFilter('year', ($event.target as HTMLInputElement).value)"
+              :value="yearFromText"
+              @input="yearFromText = ($event.target as HTMLInputElement).value"
+              @change="onFilter('yearFrom', ($event.target as HTMLInputElement).value)"
             />
           </div>
         </div>
       </div>
-      <div class="column is-4-tablet is-3-desktop">
+      <div class="column is-3-tablet">
+        <div class="field">
+          <label class="label" for="yearTo">Year until</label>
+          <div class="control">
+            <input
+              id="yearTo"
+              class="input"
+              type="number"
+              :min="query.yearFrom ?? 1870"
+              max="2100"
+              placeholder="Any"
+              :value="yearToText"
+              @input="yearToText = ($event.target as HTMLInputElement).value"
+              @change="onFilter('yearTo', ($event.target as HTMLInputElement).value)"
+            />
+          </div>
+        </div>
+      </div>
+      <div class="column is-3-tablet">
         <div class="field">
           <label class="label" for="ratingFrom">Min rating</label>
           <div class="control">
@@ -256,7 +303,7 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
           </div>
         </div>
       </div>
-      <div class="column is-4-tablet is-3-desktop">
+      <div class="column is-3-tablet">
         <div class="field">
           <label class="label" for="ratingTo">Max rating</label>
           <div class="control">
@@ -272,28 +319,6 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
                   :key="option.value"
                   :value="option.value"
                   :disabled="!!query.ratingFrom && option.value < query.ratingFrom"
-                >
-                  {{ option.label }}
-                </option>
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="column is-4-tablet is-6-desktop">
-        <div class="field">
-          <label class="label" for="sort">Sort by</label>
-          <div class="control">
-            <div class="select is-fullwidth">
-              <select
-                id="sort"
-                @change="onFilter('sort', ($event.target as HTMLSelectElement).value)"
-              >
-                <option
-                  v-for="option in SORT_OPTIONS"
-                  :key="option.value"
-                  :value="option.value"
-                  :selected="option.value === query.sort"
                 >
                   {{ option.label }}
                 </option>

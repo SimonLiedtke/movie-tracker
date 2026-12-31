@@ -238,6 +238,36 @@ public sealed class MoviesTests(ApiFactory factory) : ApiTestBase(factory)
     }
 
     [Theory]
+    [InlineData("yearFrom=1980", new[] { "First day of 1980", "Last day of 1989", "Nineties" })]
+    [InlineData("yearTo=1989", new[] { "First day of 1980", "Last day of 1989", "Seventies" })]
+    [InlineData("yearFrom=1980&yearTo=1989", new[] { "First day of 1980", "Last day of 1989" })]
+    [InlineData("yearFrom=1989&yearTo=1989", new[] { "Last day of 1989" })]
+    [InlineData("yearFrom=1870&yearTo=2100", new[] { "First day of 1980", "Last day of 1989", "Nineties", "Seventies" })]
+    [InlineData("yearFrom=1980&search=day&sort=-title", new[] { "Last day of 1989", "First day of 1980" })]
+    public async Task List_filters_by_a_range_of_release_years(string query, string[] expectedTitles)
+    {
+        await CreateMovieAsync("Seventies", releaseDate: "1979-12-31");
+        await CreateMovieAsync("First day of 1980", releaseDate: "1980-01-01");
+        await CreateMovieAsync("Last day of 1989", releaseDate: "1989-12-31");
+        await CreateMovieAsync("Nineties", releaseDate: "1990-01-01");
+        await CreateMovieAsync("No date", releaseDate: null);
+
+        var result = await GetAsync<PagedResponse<MovieSummaryResponse>>($"/api/movies?{query}");
+
+        Assert.Equal(expectedTitles, result.Items.Select(movie => movie.Title));
+        Assert.Equal(expectedTitles.Length, result.TotalCount);
+    }
+
+    [Fact]
+    public async Task List_rejects_a_reversed_range_of_release_years()
+    {
+        var response = await Client.GetAsync("/api/movies?yearFrom=1990&yearTo=1980", Ct);
+
+        var problem = await ReadValidationProblemAsync(response);
+        Assert.Contains("yearFrom", problem.Errors.Keys);
+    }
+
+    [Theory]
     [InlineData("ratingFrom=7", new[] { "Great", "Rewatched" })]
     [InlineData("ratingTo=4", new[] { "Awful", "Poor" })]
     [InlineData("ratingFrom=4&ratingTo=8", new[] { "Poor", "Rewatched" })]
@@ -344,6 +374,8 @@ public sealed class MoviesTests(ApiFactory factory) : ApiTestBase(factory)
     [InlineData("pageSize=0")]
     [InlineData("pageSize=101")]
     [InlineData("year=1869")]
+    [InlineData("yearFrom=1869")]
+    [InlineData("yearTo=2101")]
     [InlineData("ratingFrom=0")]
     [InlineData("ratingTo=11")]
     [InlineData("ratingFrom=high")]

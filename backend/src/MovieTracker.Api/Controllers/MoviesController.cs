@@ -29,7 +29,8 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
     /// <summary>
     /// The user's movies: added manually, logged in the diary or on the watchlist. With <paramref name="ratingFrom"/>
     /// and/or <paramref name="ratingTo"/> (in half stars), only movies whose latest rating is in this range; unrated
-    /// movies are left out.
+    /// movies are left out. With <paramref name="yearFrom"/> and/or <paramref name="yearTo"/>, only movies released in
+    /// these years (both included); movies without a release date are left out.
     /// </summary>
     [HttpGet(Name = "listMovies")]
     [ProducesResponseType<PagedResponse<MovieSummaryResponse>>(StatusCodes.Status200OK)]
@@ -38,6 +39,8 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
         [FromQuery, StringLength(200)] string? search,
         [FromQuery] int? genreId,
         [FromQuery, Range(1870, 2100)] int? year,
+        [FromQuery, Range(1870, 2100)] int? yearFrom = null,
+        [FromQuery, Range(1870, 2100)] int? yearTo = null,
         [FromQuery, Range(Rating.MinHalfStars, Rating.MaxHalfStars)] int? ratingFrom = null,
         [FromQuery, Range(Rating.MinHalfStars, Rating.MaxHalfStars)] int? ratingTo = null,
         [FromQuery, AllowedValues("title", "-title", "releaseDate", "-releaseDate", "createdAt", "-createdAt")]
@@ -46,6 +49,12 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
         [FromQuery, Range(1, 100)] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
+        if (yearFrom > yearTo)
+        {
+            ModelState.AddModelError("yearFrom", "'yearFrom' must not be greater than 'yearTo'.");
+            return ValidationProblem(ModelState);
+        }
+
         if (ratingFrom > ratingTo)
         {
             ModelState.AddModelError("ratingFrom", "'ratingFrom' must not be greater than 'ratingTo'.");
@@ -70,7 +79,9 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
             page,
             pageSize,
             ratingFrom is { } lowest ? new Rating(lowest) : null,
-            ratingTo is { } highest ? new Rating(highest) : null);
+            ratingTo is { } highest ? new Rating(highest) : null,
+            yearFrom,
+            yearTo);
         var result = await movies.ListAsync(User.GetUserId(), query, cancellationToken);
         return result.ToResponse(movie => movie.ToResponse());
     }
