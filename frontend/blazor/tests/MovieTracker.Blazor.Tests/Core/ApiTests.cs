@@ -20,10 +20,10 @@ public class ApiTests
     {
         backend.Get("/api/movies", Samples.Page([Samples.Summary(1)], pageSize: 24));
 
-        var page = await api.Movies.ListAsync(new MovieQuery("a b", 2, 1999, 2005, MovieSort.TitleDescending, 3, 24, 4, 8, Watched: false));
+        var page = await api.Movies.ListAsync(new MovieQuery("a b", 2, 1999, 2005, MovieSort.TitleDescending, 3, 24, 4, 8, Watched: false, Tag: ["cinema", "date night"], TagMatch.All));
 
         Assert.Single(page.Items);
-        Assert.Equal("?search=a%20b&genreId=2&watched=false&yearFrom=1999&yearTo=2005&ratingFrom=4&ratingTo=8&sort=-title&page=3&pageSize=24", backend.Last(HttpMethod.Get, "/api/movies").Query);
+        Assert.Equal("?search=a%20b&genreId=2&tag=cinema&tag=date%20night&tagMatch=all&watched=false&yearFrom=1999&yearTo=2005&ratingFrom=4&ratingTo=8&sort=-title&page=3&pageSize=24", backend.Last(HttpMethod.Get, "/api/movies").Query);
     }
 
     [Fact]

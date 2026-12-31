@@ -12,6 +12,7 @@ public sealed record Genre(int Id, string Name);
 public sealed record MovieRef(Guid Id, string Title, DateOnly? ReleaseDate, string? PosterUrl);
 
 /// <param name="LatestRating">Half stars: 1 = 0.5 stars, 10 = 5 stars.</param>
+/// <param name="Tags">Those of the diary entries for the movie and of its watchlist item, alphabetical.</param>
 public sealed record MovieSummary(
     Guid Id,
     string Title,
@@ -20,7 +21,8 @@ public sealed record MovieSummary(
     IReadOnlyList<Genre> Genres,
     int? LatestRating,
     int WatchCount,
-    bool OnWatchlist);
+    bool OnWatchlist,
+    IReadOnlyList<string> Tags);
 
 /// <param name="TmdbId">Set for movies from TMDB (shared, read-only). Null for movies the user added manually (private, editable).</param>
 /// <param name="LatestRating">Half stars: 1 = 0.5 stars, 10 = 5 stars.</param>
@@ -78,6 +80,7 @@ public static class MovieSort
     public const string CreatedAtDescending = "-createdAt";
 }
 
+/// <param name="Tag">Only movies with these tags in the diary or on the watchlist (case does not matter), see <paramref name="TagMatch"/>.</param>
 /// <param name="Watched">True: only movies in the diary; false: only movies that are not; null: both.</param>
 /// <param name="YearFrom">Only movies released in this year or later. Movies without a release date do not match.</param>
 /// <param name="YearTo">Only movies released in this year or earlier. Movies without a release date do not match.</param>
@@ -93,7 +96,9 @@ public sealed record MovieQuery(
     int? PageSize = null,
     int? RatingFrom = null,
     int? RatingTo = null,
-    bool? Watched = null);
+    bool? Watched = null,
+    IReadOnlyList<string>? Tag = null,
+    TagMatch? TagMatch = null);
 
 /// <param name="Rating">Half stars: 1 = 0.5 stars, 10 = 5 stars.</param>
 /// <param name="Tags">Normalized by the server: lower case, alphabetical.</param>

@@ -26,9 +26,11 @@ export interface MovieSummary extends MovieRef {
   latestRating: number | null;
   watchCount: number;
   onWatchlist: boolean;
+  /** Those of the diary entries for the movie and of its watchlist item, alphabetical. */
+  tags: string[];
 }
 
-export interface Movie extends MovieSummary {
+export interface Movie extends Omit<MovieSummary, 'tags'> {
   originalTitle: string | null;
   runtimeMinutes: number | null;
   overview: string | null;
@@ -73,6 +75,10 @@ export type MovieSort =
 export interface MovieQuery {
   search?: string;
   genreId?: number;
+  /** Only movies with these tags in the diary or on the watchlist (case does not matter), see `tagMatch`. */
+  tag?: string[];
+  /** How the tags are combined. Default: `any`. */
+  tagMatch?: TagMatch;
   /** True: only movies in the diary; false: only movies that are not. */
   watched?: boolean;
   /** Only movies released in this year or later. Movies without a release date do not match. */

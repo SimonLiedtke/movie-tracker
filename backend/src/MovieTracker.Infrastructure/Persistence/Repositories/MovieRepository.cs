@@ -52,6 +52,14 @@ internal sealed class MovieRepository(MovieTrackerDbContext db) : IMovieReposito
                 db.DiaryEntries.Any(entry => entry.MovieId == movie.Id && entry.UserId == userId) == watched);
         }
 
+        if (query.Tags is { Count: > 0 } tags)
+        {
+            movies = query.TagMatch == TagMatch.All
+                // One after the other, since each tag can come from another diary entry or from the watchlist.
+                ? tags.Aggregate(movies, (tagged, tag) => tagged.WithAnyTagOf([tag], db, userId))
+                : movies.WithAnyTagOf([.. tags], db, userId);
+        }
+
         var ordered = query.Sort switch
         {
             MovieSort.TitleDescending => movies.OrderByDescending(movie => movie.Title),

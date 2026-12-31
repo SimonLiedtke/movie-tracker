@@ -6,12 +6,13 @@ import {
   catchError,
   debounceTime,
   distinctUntilChanged,
+  forkJoin,
   map,
   of,
   switchMap,
   tap,
 } from 'rxjs';
-import { GenresApi, MoviesApi } from '../../core/api/api';
+import { DiaryApi, GenresApi, MoviesApi, WatchlistApi } from '../../core/api/api';
 import { ApiError, toApiError } from '../../core/api/api-error';
 import {
   MovieQuery,
@@ -19,6 +20,7 @@ import {
   MovieSort,
   MovieSummary,
   PagedResponse,
+  TagMatch,
 } from '../../core/api/models';
 import { yearOf } from '../../shared/dates';
 import { ErrorNotification } from '../../shared/error-notification';
@@ -26,6 +28,7 @@ import { MoviePicker } from '../../shared/movie-picker';
 import { Pagination } from '../../shared/pagination';
 import { Poster } from '../../shared/poster';
 import { RATING_OPTIONS, Rating } from '../../shared/rating';
+import { TagFilter, filterTags } from '../../shared/tags';
 
 const PAGE_SIZE = 24;
 
@@ -50,6 +53,9 @@ function parseQuery(params: ParamMap): MovieQuery {
   return {
     search: params.get('search') ?? undefined,
     genreId: number('genreId'),
+    tag: filterTags(params.getAll('tag')),
+    // "any" is the default, so it is not sent.
+    tagMatch: params.get('tagMatch') === 'all' ? 'all' : undefined,
     watched: parseWatched(params.get('watched')),
     yearFrom: number('yearFrom'),
     yearTo: number('yearTo'),
@@ -63,7 +69,7 @@ function parseQuery(params: ParamMap): MovieQuery {
 
 @Component({
   selector: 'app-movie-list',
-  imports: [RouterLink, Poster, Rating, Pagination, ErrorNotification, MoviePicker],
+  imports: [RouterLink, Poster, Rating, Pagination, ErrorNotification, MoviePicker, TagFilter],
   templateUrl: './movie-list.html',
 })
 export class MovieList {
@@ -82,15 +88,25 @@ export class MovieList {
       initialValue: [],
     },
   );
+  /** The tags in the diary and on the watchlist, which the tag filter offers. Those that cannot be loaded are left out. */
+  protected readonly knownTags = toSignal(
+    forkJoin(
+      [inject(DiaryApi), inject(WatchlistApi)].map((api) =>
+        api.tags().pipe(catchError(() => of<string[]>([]))),
+      ),
+    ).pipe(map((tags) => tags.flat())),
+    { initialValue: [] },
+  );
   protected readonly query = toSignal(this.route.queryParamMap.pipe(map(parseQuery)), {
     requireSync: true,
   });
   /** Whether a filter is set (the sort order and the page are none). */
   protected readonly hasFilter = computed(() => {
-    const { search, genreId, watched, yearFrom, yearTo, ratingFrom, ratingTo } = this.query();
+    const { search, genreId, tag, watched, yearFrom, yearTo, ratingFrom, ratingTo } = this.query();
     return !!(
       search ||
       genreId ||
+      tag ||
       watched !== undefined ||
       yearFrom ||
       yearTo ||
@@ -146,6 +162,14 @@ export class MovieList {
     this.updateQuery({ [key]: value || undefined });
   }
 
+  protected onTags(tags: string[]): void {
+    this.updateQuery({ tag: tags.length ? tags : undefined });
+  }
+
+  protected onTagMatch(match: TagMatch): void {
+    this.updateQuery({ tagMatch: match === 'all' ? 'all' : undefined });
+  }
+
   protected goToPage(page: number): void {
     this.router.navigate([], { queryParams: { page }, queryParamsHandling: 'merge' });
   }
@@ -156,7 +180,7 @@ export class MovieList {
 
   /** Changing a filter starts again at page 1. */
   private updateQuery(
-    changes: Partial<Record<keyof MovieQuery, string | number | undefined>>,
+    changes: Partial<Record<keyof MovieQuery, string | number | string[] | undefined>>,
     replaceUrl = false,
   ): void {
     this.router.navigate([], {

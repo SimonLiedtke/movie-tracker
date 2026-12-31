@@ -7,6 +7,7 @@ namespace MovieTracker.Application.Movies;
 public sealed record MovieRef(Guid Id, string Title, DateOnly? ReleaseDate, string? PosterUrl);
 
 /// <summary>A movie of the user's library, with the user's own numbers (rating, how often watched, watchlist).</summary>
+/// <param name="Tags">Those of all of the user's diary entries for the movie and of its watchlist item, alphabetically.</param>
 public sealed record MovieSummary(
     Guid Id,
     string Title,
@@ -15,7 +16,8 @@ public sealed record MovieSummary(
     IReadOnlyList<Genre> Genres,
     Rating? LatestRating,
     int WatchCount,
-    bool OnWatchlist);
+    bool OnWatchlist,
+    IReadOnlyList<string> Tags);
 
 public sealed record MovieDetail(
     Guid Id,
@@ -53,6 +55,7 @@ public enum MovieSort
 /// <param name="RatingFrom">Movies whose latest rating is at least this. Movies without a rating do not match.</param>
 /// <param name="RatingTo">Movies whose latest rating is at most this. Movies without a rating do not match.</param>
 /// <param name="Watched">True: only movies in the user's diary; false: only movies that are not; null: both.</param>
+/// <param name="Tags">Movies with these tags (see <paramref name="TagMatch"/>), in their normalized form (<see cref="Domain.Tags.TagList"/>); null or empty: no restriction. A movie has the tags of all of the user's diary entries for it and of its watchlist item.</param>
 public sealed record MovieListQuery(
     string? Search,
     int? GenreId,
@@ -64,7 +67,9 @@ public sealed record MovieListQuery(
     Rating? RatingTo = null,
     int? YearFrom = null,
     int? YearTo = null,
-    bool? Watched = null);
+    bool? Watched = null,
+    IReadOnlyList<string>? Tags = null,
+    TagMatch TagMatch = TagMatch.Any);
 
 /// <summary>
 /// One search hit: either one of the user's manually added movies (<see cref="MovieId"/> set, no <see cref="TmdbId"/>)

@@ -50,6 +50,8 @@ paths:
       description: |
         The movies the user has added manually, logged in the diary or put on the watchlist.
         To find other movies, use `/api/movies/search`.
+        For the `tag` filter, a movie has the tags of all of the user's diary entries for it and of its watchlist item,
+        so with `tagMatch=all` each tag can come from another one of them.
       parameters:
         - name: search
           in: query
@@ -83,6 +85,8 @@ paths:
           description: |
             Only movies whose latest rating is at most this (half stars, inclusive). Must not be less than `ratingFrom`.
           schema: { type: integer, format: int32, minimum: 1, maximum: 10 }
+        - $ref: '#/components/parameters/TagFilter'
+        - $ref: '#/components/parameters/TagMatch'
         - name: watched
           in: query
           description: |
@@ -959,6 +963,18 @@ components:
           description: Number of diary entries
         onWatchlist: { type: boolean }
 
+    MovieListItem:
+      allOf:
+        - $ref: '#/components/schemas/MovieSummary'
+        - type: object
+          required: [tags]
+          properties:
+            tags:
+              type: array
+              items: { type: string }
+              description: |
+                The different tags of the user's diary entries for the movie and of its watchlist item, alphabetically
+
     Movie:
       allOf:
         - $ref: '#/components/schemas/MovieSummary'
@@ -1161,7 +1177,7 @@ components:
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/MovieSummary' }
+              items: { $ref: '#/components/schemas/MovieListItem' }
 
     DiaryEntryPage:
       allOf:

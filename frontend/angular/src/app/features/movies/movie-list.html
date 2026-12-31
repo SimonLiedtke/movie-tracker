@@ -162,6 +162,14 @@
       </div>
     </div>
   </div>
+  <app-tag-filter
+    [tags]="knownTags()"
+    [selected]="query().tag ?? []"
+    (selectedChange)="onTags($event)"
+    items="movies"
+    [match]="query().tagMatch ?? 'any'"
+    (matchChange)="onTagMatch($event)"
+  />
 </div>
 
 <app-error-notification [error]="error()" (dismiss)="error.set(null)" />
@@ -196,6 +204,19 @@
                   <span class="tag is-info is-light" title="On your watchlist">Watchlist</span>
                 }
               </div>
+              @if (movie.tags.length) {
+                <div class="tags card-tags mt-2 mb-0">
+                  @for (tag of movie.tags; track tag) {
+                    <span
+                      class="tag"
+                      [class.is-info]="query().tag?.includes(tag)"
+                      [class.is-light]="!query().tag?.includes(tag)"
+                      [title]="tag"
+                      >{{ tag }}</span
+                    >
+                  }
+                </div>
+              }
             </div>
           </a>
         </div>

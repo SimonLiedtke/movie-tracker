@@ -22,6 +22,7 @@ const ALIEN: MovieSummary = {
   latestRating: 9,
   watchCount: 3,
   onWatchlist: false,
+  tags: ['cinema', 'date night'],
 };
 
 const HEAT: MovieSummary = {
@@ -33,6 +34,7 @@ const HEAT: MovieSummary = {
   latestRating: null,
   watchCount: 0,
   onWatchlist: true,
+  tags: [],
 };
 
 const paged = (
@@ -45,13 +47,18 @@ describe('MovieList', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  async function open(url = '/movies') {
+  async function open(
+    url = '/movies',
+    { diaryTags = [] as string[], watchlistTags = [] as string[] } = {},
+  ) {
     const { page, router } = await mountRoute(
       url,
       { path: '/movies', component: MovieList, props: movieListProps },
       { api: createApi(createHttp()) },
     );
     backend.expectOne('/api/genres').flush(GENRES);
+    backend.expectOne('/api/diary-entries/tags').flush(diaryTags);
+    backend.expectOne('/api/watchlist/tags').flush(watchlistTags);
     return { page, router };
   }
 
@@ -72,7 +79,12 @@ describe('MovieList', () => {
     expect(cards[0].get('.has-text-weight-semibold').text()).toBe('Alien');
     expect(cards[0].get('.is-size-7').text()).toBe('1979 · watched 3×');
     expect(cards[0].get('.rating-stars').text()).toBe('★★★★½');
-    expect(cards[0].find('.tag').exists()).toBe(false);
+    expect(cards[0].find('[title="On your watchlist"]').exists()).toBe(false);
+    expect(cards[0].findAll('.card-tags .tag').map((tag) => tag.text())).toEqual([
+      'cinema',
+      'date night',
+    ]);
+    expect(cards[1].find('.card-tags').exists()).toBe(false);
     expect(cards[1].get('.is-size-7').text()).toBe('1995'); // Not watched yet.
     expect(cards[1].find('.rating-stars').exists()).toBe(false);
     expect(cards[1].get('.tag').text()).toBe('Watchlist');
@@ -234,6 +246,73 @@ describe('MovieList', () => {
 
     expect(page.get<HTMLSelectElement>('#watched').element.value).toBe('false');
     expect(page.find('.notification button').exists()).toBe(true); // Clears the filters.
+  });
+
+  describe('tag filter', () => {
+    const button = (page: VueWrapper, group: string, label: string) =>
+      page
+        .findAll(`[aria-labelledby=${group}] button`)
+        .find((candidate) => candidate.text() === label)!;
+
+    it('offers the tags of the diary and the watchlist, and filters by any or all', async () => {
+      const { page, router } = await open('/movies?page=2', {
+        diaryTags: ['cinema', 'horror'],
+        watchlistTags: ['cinema', 'weekend'],
+      });
+      moviesRequest('sort=title&page=2&pageSize=24').flush(
+        paged([ALIEN], { page: 2, totalCount: 30 }),
+      );
+      await flushPromises();
+      expect(
+        page.findAll('[aria-labelledby=tag-filter-label] button').map((tag) => tag.text()),
+      ).toEqual(['cinema', 'horror', 'weekend']);
+
+      await button(page, 'tag-filter-label', 'weekend').trigger('click');
+      await flushPromises();
+      moviesRequest('tag=weekend&sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
+      await flushPromises();
+      await button(page, 'tag-filter-label', 'horror').trigger('click');
+      await flushPromises();
+      moviesRequest('tag=horror&tag=weekend&sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
+      await flushPromises();
+
+      await button(page, 'tag-match-label', 'All of them').trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query).toEqual({
+        tag: ['horror', 'weekend'],
+        tagMatch: 'all',
+      });
+      moviesRequest('tag=horror&tag=weekend&sort=title&page=1&pageSize=24&tagMatch=all').flush(
+        paged([]),
+      );
+      await flushPromises();
+      expect(page.find('.notification button').exists()).toBe(true); // Clears the filters.
+    });
+
+    it('highlights the tags of the filter on the cards', async () => {
+      const { page } = await open('/movies?tag=date%20night');
+      moviesRequest('tag=date+night&sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
+      await flushPromises();
+
+      expect(page.findAll('.card-tags .is-info').map((tag) => tag.text())).toEqual(['date night']);
+    });
+
+    it('offers the tags that could be loaded', async () => {
+      const { page } = await mountRoute(
+        '/movies',
+        { path: '/movies', component: MovieList, props: movieListProps },
+        { api: createApi(createHttp()) },
+      );
+      backend.expectOne('/api/genres').flush(GENRES);
+      backend.expectOne('/api/diary-entries/tags').networkError();
+      backend.expectOne('/api/watchlist/tags').flush(['weekend']);
+      moviesRequest('sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
+      await flushPromises();
+
+      expect(
+        page.findAll('[aria-labelledby=tag-filter-label] button').map((tag) => tag.text()),
+      ).toEqual(['weekend']);
+    });
   });
 
   it('shows the rating range of the URL, which cannot be reversed', async () => {

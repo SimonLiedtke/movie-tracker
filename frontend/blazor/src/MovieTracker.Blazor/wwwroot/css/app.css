@@ -20,6 +20,19 @@
   white-space: nowrap;
 }
 
+/* The tags on a movie card. A tag can have 50 characters, more than fit on a card: those are cut off. */
+.card-tags {
+  gap: 0.25rem;
+}
+
+.card-tags .tag {
+  display: block;
+  max-width: 100%;
+  line-height: 2em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .pre-wrap {
   white-space: pre-wrap;
 }

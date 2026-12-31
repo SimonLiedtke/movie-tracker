@@ -4,10 +4,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using MovieTracker.Api.Auth;
 using MovieTracker.Api.Contracts;
+using MovieTracker.Application;
 using MovieTracker.Application.Diary;
 using MovieTracker.Application.Movies;
 using MovieTracker.Domain.Diary;
 using MovieTracker.Domain.Movies;
+using MovieTracker.Domain.Tags;
 
 namespace MovieTracker.Api.Controllers;
 
@@ -32,6 +34,8 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
     /// movies are left out. With <paramref name="yearFrom"/> and/or <paramref name="yearTo"/>, only movies released in
     /// these years (both included); movies without a release date are left out.
     /// <paramref name="watched"/> leaves only the movies with (true) or without (false) a diary entry of the user.
+    /// With <paramref name="tag"/> (repeatable), only movies with any (<c>tagMatch=any</c>, the default) or all
+    /// (<c>tagMatch=all</c>) of these tags (case does not matter), whether in the user's diary or on their watchlist.
     /// </summary>
     [HttpGet(Name = "listMovies")]
     [ProducesResponseType<PagedResponse<MovieSummaryResponse>>(StatusCodes.Status200OK)]
@@ -40,6 +44,8 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
         [FromQuery, StringLength(200)] string? search,
         [FromQuery] int? genreId,
         [FromQuery, Range(1870, 2100)] int? year,
+        [FromQuery, TagFilter] string[]? tag = null,
+        [FromQuery, AllowedValues("any", "all")] string tagMatch = "any",
         [FromQuery, Range(1870, 2100)] int? yearFrom = null,
         [FromQuery, Range(1870, 2100)] int? yearTo = null,
         [FromQuery, Range(Rating.MinHalfStars, Rating.MaxHalfStars)] int? ratingFrom = null,
@@ -84,7 +90,9 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
             ratingTo is { } highest ? new Rating(highest) : null,
             yearFrom,
             yearTo,
-            watched);
+            watched,
+            TagList.Normalize(tag),
+            tagMatch == "all" ? TagMatch.All : TagMatch.Any);
         var result = await movies.ListAsync(User.GetUserId(), query, cancellationToken);
         return result.ToResponse(movie => movie.ToResponse());
     }

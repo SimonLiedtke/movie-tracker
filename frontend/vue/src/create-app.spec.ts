@@ -10,6 +10,8 @@ describe('the app', () => {
   const movies = { items: [], page: 1, pageSize: 24, totalCount: 0 };
   const answerMovieList = async () => {
     backend.expectOne('/api/genres').flush([]);
+    backend.expectOne('/api/diary-entries/tags').flush([]);
+    backend.expectOne('/api/watchlist/tags').flush([]);
     backend.expectOne('/api/movies?sort=title&page=1&pageSize=24').flush(movies);
     await flushPromises();
   };
@@ -60,6 +62,8 @@ describe('the app', () => {
     await start({ user: ALICE });
 
     expect(backend.expectOne('/api/genres').headers.get('X-CSRF')).toBe('1');
+    expect(backend.expectOne('/api/diary-entries/tags').headers.get('X-CSRF')).toBe('1');
+    expect(backend.expectOne('/api/watchlist/tags').headers.get('X-CSRF')).toBe('1');
     const request = backend.expectOne('/api/movies?sort=title&page=1&pageSize=24');
     expect(request.headers.get('X-CSRF')).toBe('1');
     request.flush(movies);
@@ -69,6 +73,8 @@ describe('the app', () => {
   it('goes back to the sign-in page when the session has expired', async () => {
     const app = await start({ user: ALICE });
     backend.expectOne('/api/genres').flush([]);
+    backend.expectOne('/api/diary-entries/tags').flush([]);
+    backend.expectOne('/api/watchlist/tags').flush([]);
 
     backend
       .expectOne('/api/movies?sort=title&page=1&pageSize=24')

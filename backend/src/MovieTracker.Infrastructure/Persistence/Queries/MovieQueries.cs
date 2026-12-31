@@ -4,6 +4,7 @@ using MovieTracker.Application.Movies;
 using MovieTracker.Application.Watchlist;
 using MovieTracker.Domain.Diary;
 using MovieTracker.Domain.Movies;
+using MovieTracker.Domain.Tags;
 using MovieTracker.Domain.Watchlist;
 
 namespace MovieTracker.Infrastructure.Persistence.Queries;
@@ -57,6 +58,15 @@ internal static class MovieQueries
                 .ThenByDescending(entry => entry.CreatedAt)
                 .Select(entry => entry.Rating)
                 .FirstOrDefault()!.Value));
+
+    /// <summary>Movies that the user has given one of these tags, in the diary or on the watchlist.</summary>
+    public static IQueryable<Movie> WithAnyTagOf(
+        this IQueryable<Movie> movies, string[] tags, MovieTrackerDbContext db, Guid userId) =>
+        movies.Where(movie =>
+            db.DiaryEntries.Any(entry =>
+                entry.MovieId == movie.Id && entry.UserId == userId && entry.Tags.Any(tag => tags.Contains(tag))) ||
+            db.WatchlistItems.Any(item =>
+                item.MovieId == movie.Id && item.UserId == userId && item.Tags.Any(tag => tags.Contains(tag))));
 
     /// <summary>Watchlist items that match the filter.</summary>
     public static IQueryable<WatchlistItem> Matching(
@@ -156,7 +166,15 @@ internal static class MovieQueries
                 .Select(entry => entry.Rating)
                 .FirstOrDefault(),
             db.DiaryEntries.Count(entry => entry.MovieId == movie.Id && entry.UserId == userId),
-            db.WatchlistItems.Any(item => item.MovieId == movie.Id && item.UserId == userId)));
+            db.WatchlistItems.Any(item => item.MovieId == movie.Id && item.UserId == userId),
+            db.DiaryEntries
+                .Where(entry => entry.MovieId == movie.Id && entry.UserId == userId)
+                .Select(entry => entry.Tags)
+                .ToList(),
+            db.WatchlistItems
+                .Where(item => item.MovieId == movie.Id && item.UserId == userId)
+                .Select(item => item.Tags)
+                .FirstOrDefault()));
 
     public static IQueryable<MovieDetailRow> SelectDetailRows(
         this IQueryable<Movie> movies, MovieTrackerDbContext db, Guid userId) =>
@@ -213,10 +231,13 @@ internal sealed record MovieSummaryRow(
     List<GenreRow> Genres,
     Rating? LatestRating,
     int WatchCount,
-    bool OnWatchlist)
+    bool OnWatchlist,
+    List<string[]> DiaryTags,
+    string[]? WatchlistTags)
 {
     public MovieSummary ToModel() => new(
-        Id, Title, ReleaseDate, PosterUrl, Genres.Select(genre => genre.ToModel()).ToList(), LatestRating, WatchCount, OnWatchlist);
+        Id, Title, ReleaseDate, PosterUrl, Genres.Select(genre => genre.ToModel()).ToList(), LatestRating, WatchCount, OnWatchlist,
+        TagList.Merge(DiaryTags.SelectMany(tags => tags), WatchlistTags));
 }
 
 internal sealed record MovieDetailRow(
