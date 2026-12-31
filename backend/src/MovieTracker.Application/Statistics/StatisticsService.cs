@@ -106,7 +106,7 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
         var counts = viewings
             .GroupBy(viewing => MonthOf(viewing.WatchedOn))
             .ToDictionary(group => group.Key, group => group.Count());
-        var length = ((last.Year - first.Year) * 12) + last.Month - first.Month + 1;
+        var length = (last.Year - first.Year) * 12 + last.Month - first.Month + 1;
 
         return Enumerable
             .Range(0, Math.Max(0, length))
