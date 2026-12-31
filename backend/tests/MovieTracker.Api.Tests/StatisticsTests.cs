@@ -29,7 +29,7 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
         Assert.Null(statistics.Totals.AverageRating);
         Assert.Null(statistics.Totals.FirstViewingOn);
         // The page draws these even with nothing to show.
-        Assert.Equal(12, statistics.ViewingsPerMonth.Count);
+        Assert.Equal(11, statistics.ViewingsPerMonth.Count);
         Assert.Equal(10, statistics.Ratings.Count);
         Assert.Empty(statistics.Genres);
         Assert.Empty(statistics.Tags);
@@ -89,7 +89,7 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
     }
 
     [Fact]
-    public async Task The_chart_ends_with_the_current_month()
+    public async Task The_chart_goes_from_january_to_the_current_month()
     {
         var movie = await CreateMovieAsync();
         await LogAsync(movie.Id, "2026-11-01");
@@ -98,11 +98,61 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
         var months = (await GetAsync()).ViewingsPerMonth;
 
         Assert.Equal(ThisMonth, months[^1].Month);
-        Assert.Equal(ThisMonth.AddMonths(-11), months[0].Month);
+        Assert.Equal(new DateOnly(2026, 1, 1), months[0].Month);
         Assert.Equal(1, months[^1].Viewings);
         // October has nothing and says so, instead of being left out.
         Assert.Equal(0, months[^2].Viewings);
         Assert.Equal(1, months[^3].Viewings);
+    }
+
+    private Task<List<MonthlyViewingsResponse>> GetMonthsAsync(string query) =>
+        GetAsync<List<MonthlyViewingsResponse>>("/api/statistics/viewings-per-month" + query);
+
+    [Fact]
+    public async Task The_viewings_per_month_can_be_those_of_a_year_or_of_all_time()
+    {
+        var movie = await CreateMovieAsync();
+        await LogAsync(movie.Id, "2024-12-31");
+        await LogAsync(movie.Id, "2025-03-01");
+        await LogAsync(movie.Id, "2026-11-01");
+
+        var year = await GetMonthsAsync("?period=2025");
+        Assert.Equal(12, year.Count);
+        Assert.Equal(new DateOnly(2025, 1, 1), year[0].Month);
+        Assert.Equal(1, year[2].Viewings);
+        Assert.Equal(1, year.Sum(month => month.Viewings));
+
+        var allTime = await GetMonthsAsync("?period=allTime");
+        Assert.Equal(new DateOnly(2024, 12, 1), allTime[0].Month);
+        Assert.Equal(ThisMonth, allTime[^1].Month);
+        Assert.Equal(3, allTime.Sum(month => month.Viewings));
+
+        // Without a filter they are those of the statistics.
+        Assert.Equal((await GetAsync()).ViewingsPerMonth, await GetMonthsAsync(""));
+    }
+
+    [Fact]
+    public async Task The_viewings_per_month_can_be_those_with_any_or_all_of_several_tags()
+    {
+        var movie = await CreateMovieAsync();
+        await LogAsync(movie.Id, "2026-10-31", tags: ["cinema"]);
+        await LogAsync(movie.Id, "2026-10-30", tags: ["cinema", "date night"]);
+        await LogAsync(movie.Id, "2026-10-29");
+
+        Assert.Equal(2, (await GetMonthsAsync("?tag=Cinema&tag=date%20night"))[^2].Viewings);
+        Assert.Equal(1, (await GetMonthsAsync("?tag=Cinema&tag=date%20night&tagMatch=all"))[^2].Viewings);
+    }
+
+    [Theory]
+    [InlineData("?period=forever")]
+    [InlineData("?period=0000")]
+    [InlineData("?period=20255")]
+    [InlineData("?tagMatch=some")]
+    public async Task An_unknown_filter_of_the_viewings_per_month_is_refused(string query)
+    {
+        var response = await Client.GetAsync("/api/statistics/viewings-per-month" + query, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

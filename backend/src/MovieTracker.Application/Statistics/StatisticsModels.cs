@@ -6,7 +6,7 @@ namespace MovieTracker.Application.Statistics;
 /// What a user's diary adds up to. Every number is about their own viewings only, and a user who has logged
 /// nothing yet gets zeros and empty lists rather than nothing at all.
 /// </summary>
-/// <param name="ViewingsPerMonth">The last months, oldest first, including the ones without a viewing.</param>
+/// <param name="ViewingsPerMonth">The months of this year so far, oldest first, including the ones without a viewing.</param>
 /// <param name="Ratings">How often each rating was given, every rating from half a star to five, lowest first.</param>
 /// <param name="Genres">The genres of the watched movies, most watched first.</param>
 /// <param name="ViewingsWithoutGenre">
@@ -82,6 +82,30 @@ public sealed record ViewingTotals(
 
 /// <param name="Month">The first day of the month, since a month has no date of its own.</param>
 public sealed record MonthlyViewings(DateOnly Month, int Viewings);
+
+/// <summary>The months the viewings per month are counted for.</summary>
+public abstract record MonthsPeriod
+{
+    private MonthsPeriod()
+    {
+    }
+
+    /// <summary>From January to this month.</summary>
+    public sealed record ThisYear : MonthsPeriod;
+
+    /// <summary>From the month of the first viewing in the diary to this one.</summary>
+    public sealed record AllTime : MonthsPeriod;
+
+    /// <summary>January to December; the current year ends with this month.</summary>
+    public sealed record CalendarYear(int Year) : MonthsPeriod;
+}
+
+/// <param name="Tags">
+/// Only viewings with these tags (see <paramref name="TagMatch"/>), in their normalized form
+/// (<see cref="Domain.Tags.TagList"/>). Empty: no restriction.
+/// </param>
+public sealed record MonthlyViewingsFilter(
+    MonthsPeriod Period, IReadOnlyList<string> Tags, TagMatch TagMatch = TagMatch.Any);
 
 public sealed record RatingCount(Rating Rating, int Viewings);
 

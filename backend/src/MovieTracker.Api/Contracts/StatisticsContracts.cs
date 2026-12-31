@@ -1,6 +1,6 @@
 namespace MovieTracker.Api.Contracts;
 
-/// <param name="ViewingsPerMonth">The last twelve months, oldest first, including the ones without a viewing.</param>
+/// <param name="ViewingsPerMonth">The months of this year so far, oldest first, including the ones without a viewing.</param>
 /// <param name="Ratings">How often each rating was given, from half a star to five, lowest first.</param>
 /// <param name="Genres">The genres of the watched movies, most watched first. A viewing counts for each genre of
 /// its movie, so these add up to more than the viewings.</param>
