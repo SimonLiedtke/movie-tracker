@@ -194,8 +194,8 @@ The filters combine, so `?missing=runtime&tag=cinema` is both. An unknown value 
 
 ## My movies filters
 
-The my movies page (`/movies`, `GET /api/movies`) filters by title, genre, watched or not, release year and rating, also
-all in the URL and combined.
+The my movies page (`/movies`, `GET /api/movies`) filters by title, genre, watched or not, release year, rating and tags,
+also all in the URL and combined.
 
 - **Watched**: `?watched=true`, the movies that are in the diary, or `?watched=false`, those that are not. Without it,
   both.
@@ -204,6 +204,9 @@ all in the URL and combined.
 - **Rating**: `?ratingFrom=` and `?ratingTo=` in half stars, both inclusive, like in the [diary](#diary-filters). What
   counts is the latest rating, the one the page shows for the movie. Unrated movies are left out as soon as either is
   set.
+- **Tags**: `?tag=` (repeatable) with `?tagMatch=any` (the default) or `all`, see [Tags](#tags). A movie has the tags of
+  all of its diary entries and of its watchlist item together, so with `all` one tag can come from the diary and another
+  from the watchlist.
 
 ## Watchlist filters
 
@@ -220,8 +223,9 @@ Diary entries and watchlist items can be tagged with free text, e.g. `cinema`, `
 In the frontends, the tags are a comma-separated field of the diary form and of the watchlist's note editor
 ("Edit note and tags"). A tag is shown as a small label next to its entry; clicking it lists everything with this tag
 (`?tag=…` on the diary and the watchlist). The tag filter of both pages shows every tag of the diary or of the
-watchlist (`GET /api/diary-entries/tags`, `GET /api/watchlist/tags`); several can be selected. A switch lists everything
-with any of them (the default, `?tag=…&tag=…`) or only what has all of them (`&tagMatch=all`).
+watchlist (`GET /api/diary-entries/tags`, `GET /api/watchlist/tags`), that of my movies shows both; several can be
+selected. A switch lists everything with any of them (the default, `?tag=…&tag=…`) or only what has all of them
+(`&tagMatch=all`).
 While typing in one of these tags fields, the existing tags of the diary and the watchlist are suggested, so that
 the same tag is not added again under a slightly different name.
 
@@ -231,9 +235,9 @@ the same tag is not added again under a slightly different name.
 - Logging a movie that is on the watchlist moves it to the diary, and its watchlist tags move along: the new entry gets
   them in addition to the tags that were entered when logging. Nothing gets lost, so a tag of the watchlist cannot be
   left off the entry.
-- The API has `tag` as repeatable query parameter of `GET /api/diary-entries` and `GET /api/watchlist`; the diary
-  entries and the watchlist items have a `tags` array, see `api/openapi.yaml`. Tag changes are in the activity log. The tags are a
-  `text[]` column of `diary_entries` and `watchlist_items`.
+- The API has `tag` as repeatable query parameter of `GET /api/diary-entries`, `GET /api/watchlist` and `GET /api/movies`;
+  the diary entries and the watchlist items have a `tags` array, see `api/openapi.yaml`. Tag changes are in the activity
+  log. The tags are a `text[]` column of `diary_entries` and `watchlist_items`.
 - The Letterboxd import does not read Letterboxd's tags.
 
 ## Sharing a diary
