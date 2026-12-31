@@ -15,7 +15,7 @@ import { formatDate } from '../../shared/dates';
 import { ErrorNotification } from '../../shared/error-notification';
 import { formatRating } from '../../shared/rating';
 import { TagFilter, filterTags } from '../../shared/tags';
-import { diaryFilters, monthLabel, parsePeriod, yearOptions } from './filters';
+import { diaryFilters, monthLabel, parsePeriod, weekdayLabel, yearOptions } from './filters';
 
 /** How many tags are shown at first: enough to see a habit, few enough to read. */
 const TOP_TAGS = 10;
@@ -45,6 +45,7 @@ export class Statistics {
   private readonly statisticsApi = inject(StatisticsApi);
 
   protected readonly monthLabel = monthLabel;
+  protected readonly weekdayLabel = weekdayLabel;
   protected readonly formatDate = formatDate;
   protected readonly formatRating = formatRating;
   protected readonly statistics = signal<StatisticsData | null>(null);
@@ -64,6 +65,9 @@ export class Statistics {
 
   /** Bars are drawn against the busiest row, so the tallest one always fills its track. */
   protected readonly mostPerMonth = computed(() => this.most(this.statistics()?.viewingsPerMonth));
+  protected readonly mostPerWeekday = computed(() =>
+    this.most(this.statistics()?.viewingsPerWeekday),
+  );
   protected readonly mostPerRating = computed(() => this.most(this.statistics()?.ratings));
   protected readonly mostPerGenre = computed(() => this.most(this.statistics()?.genres));
   protected readonly mostPerDecade = computed(() => this.most(this.statistics()?.decades));

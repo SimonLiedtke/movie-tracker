@@ -333,6 +333,12 @@ export interface StatisticsQuery {
   tagMatch?: TagMatch;
 }
 
+export interface WeekdayViewings {
+  /** From 1 (Monday) to 7 (Sunday), as in ISO 8601. */
+  weekday: number;
+  viewings: number;
+}
+
 export interface RatingCount {
   /** In half stars: 1 is half a star, 10 is five stars. */
   rating: number;
@@ -380,6 +386,8 @@ export interface Statistics {
   thisYear: number;
   /** The twelve months of the period, January first, including the ones without a viewing. */
   viewingsPerMonth: MonthlyViewings[];
+  /** The seven days of the week, Monday first, including the ones without a viewing. */
+  viewingsPerWeekday: WeekdayViewings[];
   /** How often each rating was given, from half a star to five, lowest first. */
   ratings: RatingCount[];
   /** Most watched first. A viewing counts for each genre of its movie. */
