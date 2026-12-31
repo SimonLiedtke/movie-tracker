@@ -10,8 +10,6 @@ import type {
   DiaryShare,
   Genre,
   ImportJob,
-  MonthlyViewings,
-  MonthlyViewingsQuery,
   Movie,
   MovieQuery,
   MovieRequest,
@@ -21,6 +19,7 @@ import type {
   PagedResponse,
   SharedDiary,
   Statistics,
+  StatisticsQuery,
   WatchlistItem,
   WatchlistPage,
   WatchlistQuery,
@@ -247,17 +246,10 @@ function createLetterboxdImportApi(http: Http) {
 
 function createStatisticsApi(http: Http) {
   return {
-    /** What the user's diary adds up to. */
-    get(): Promise<Statistics> {
-      return body(http.get<Statistics>(`${BASE}/statistics`));
-    },
-
-    /** The viewings per month of a period, oldest first, including the months without a viewing. */
-    viewingsPerMonth({ tagMatch, ...query }: MonthlyViewingsQuery = {}): Promise<
-      MonthlyViewings[]
-    > {
+    /** What the user's diary adds up to, for the viewings that match the filters. */
+    get({ tagMatch, ...query }: StatisticsQuery = {}): Promise<Statistics> {
       return body(
-        http.get<MonthlyViewings[]>(`${BASE}/statistics/viewings-per-month`, {
+        http.get<Statistics>(`${BASE}/statistics`, {
           // The match mode means nothing without tags.
           params: toSearchParams({ ...query, tagMatch: query.tag?.length ? tagMatch : undefined }),
         }),

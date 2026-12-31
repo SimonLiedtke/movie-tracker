@@ -1,10 +1,17 @@
-import type { MonthlyViewings, MonthsPeriod, Statistics } from '../../core/api/models';
+import type {
+  DiaryQuery,
+  MissingMovieData,
+  MonthlyViewings,
+  Statistics,
+  StatisticsPeriod,
+  StatisticsQuery,
+} from '../../core/api/models';
 
 /** The period of a URL. Anything else is dropped: the API answers 400 for a value it does not know. */
-export function parsePeriod(value: string | null | undefined): MonthsPeriod | undefined {
+export function parsePeriod(value: string | null | undefined): StatisticsPeriod | undefined {
   // This year is the default, so it needs no parameter.
   return value === 'allTime' || /^[1-9][0-9]{3}$/.test(value ?? '')
-    ? (value as MonthsPeriod)
+    ? (value as StatisticsPeriod)
     : undefined;
 }
 
@@ -13,8 +20,8 @@ export function parsePeriod(value: string | null | undefined): MonthsPeriod | un
  * in it, so that the field shows what the URL says.
  */
 export function yearOptions(
-  { totals, viewingsPerMonth }: Statistics,
-  selected: MonthsPeriod | undefined,
+  { totals, thisYear }: Statistics,
+  selected: StatisticsPeriod | undefined,
 ): string[] {
   const years = new Set<string>();
   if (totals.firstViewingOn && totals.lastViewingOn) {
@@ -23,8 +30,7 @@ export function yearOptions(
       years.add(String(year));
     }
   }
-  // The year of the server, which decides what "this year" is.
-  years.delete(String(viewingsPerMonth[0]?.year));
+  years.delete(String(thisYear));
   if (selected && selected !== 'allTime' && selected !== 'thisYear') {
     years.add(selected);
   }
@@ -38,4 +44,24 @@ export function monthLabel({ year, month }: MonthlyViewings): string {
     month: 'long',
     year: year === null ? undefined : 'numeric',
   });
+}
+
+/**
+ * The filters of the diary that list the viewings that a part of the statistics leaves out, because
+ * their movie does not say what is counted there.
+ */
+export function diaryFilters(
+  missing: MissingMovieData,
+  { viewingsPerMonth }: Statistics,
+  { tag, tagMatch }: StatisticsQuery,
+): Pick<DiaryQuery, 'missing' | 'from' | 'to' | 'tag' | 'tagMatch'> {
+  // The months say which year is counted; they have none if it is all of them.
+  const year = viewingsPerMonth[0]?.year;
+  return {
+    missing,
+    from: year ? `${year}-01-01` : undefined,
+    to: year ? `${year}-12-31` : undefined,
+    tag,
+    tagMatch: tag && tagMatch,
+  };
 }
