@@ -303,6 +303,52 @@ public sealed class MoviesTests(ApiFactory factory) : ApiTestBase(factory)
     }
 
     [Theory]
+    [InlineData("tag=cinema", new[] { "Diary", "Two viewings", "Watchlist" })]
+    [InlineData("tag=weekend", new[] { "Diary and watchlist", "Watchlist" })]
+    [InlineData("tag=%20CINEMA%20", new[] { "Diary", "Two viewings", "Watchlist" })]
+    [InlineData("tag=alice&tag=weekend", new[] { "Diary and watchlist", "Two viewings", "Watchlist" })]
+    [InlineData("tag=alice&tag=weekend&tagMatch=all", new[] { "Diary and watchlist" })]
+    [InlineData("tag=alice&tag=cinema&tagMatch=all", new[] { "Two viewings" })]
+    [InlineData("tag=cinema&tag=weekend&tagMatch=all", new[] { "Watchlist" })]
+    [InlineData("tag=cinema&watched=false", new[] { "Watchlist" })]
+    [InlineData("tag=unknown", new string[0])]
+    [InlineData("tag=&tagMatch=all", new[] { "Diary", "Diary and watchlist", "Two viewings", "Untagged", "Watchlist" })]
+    public async Task List_filters_by_the_tags_of_the_diary_and_the_watchlist(string query, string[] expectedTitles)
+    {
+        await CreateDiaryEntryAsync((await CreateMovieAsync("Diary")).Id, tags: ["cinema"]);
+        var watchlist = await CreateMovieAsync("Watchlist");
+        await Client.PutAsJsonAsync($"/api/watchlist/{watchlist.Id}", new { tags = new[] { "cinema", "weekend" } }, Ct);
+        // A movie has the tags of all of its viewings together,
+        var twoViewings = await CreateMovieAsync("Two viewings");
+        await CreateDiaryEntryAsync(twoViewings.Id, watchedOn: "2026-10-01", tags: ["cinema"]);
+        await CreateDiaryEntryAsync(twoViewings.Id, watchedOn: "2026-10-02", tags: ["alice"]);
+        // and those of the watchlist, if it was put on it again.
+        var both = await CreateMovieAsync("Diary and watchlist");
+        await CreateDiaryEntryAsync(both.Id, tags: ["alice"]);
+        await Client.PutAsJsonAsync($"/api/watchlist/{both.Id}", new { tags = new[] { "weekend" } }, Ct);
+        await CreateMovieAsync("Untagged");
+
+        var result = await GetAsync<PagedResponse<MovieSummaryResponse>>($"/api/movies?{query}");
+
+        Assert.Equal(expectedTitles, result.Items.Select(movie => movie.Title));
+        Assert.Equal(expectedTitles.Length, result.TotalCount);
+    }
+
+    [Fact]
+    public async Task List_does_not_filter_by_the_tags_of_other_users()
+    {
+        var logged = await ImportTmdbMovieAsync();
+        await CreateDiaryEntryAsync(logged.Id, tags: ["cinema"]);
+        await Client.PutAsJsonAsync($"/api/watchlist/{logged.Id}", new { tags = new[] { "weekend" } }, Ct);
+        await Bob.PutAsJsonAsync($"/api/watchlist/{logged.Id}", new { }, Ct);
+
+        var response = await Bob.GetAsync("/api/movies?tag=cinema&tag=weekend", Ct);
+
+        var result = await ReadAsync<PagedResponse<MovieSummaryResponse>>(response, HttpStatusCode.OK);
+        Assert.Empty(result.Items);
+    }
+
+    [Theory]
     [InlineData("ratingFrom=7", new[] { "Great", "Rewatched" })]
     [InlineData("ratingTo=4", new[] { "Awful", "Poor" })]
     [InlineData("ratingFrom=4&ratingTo=8", new[] { "Poor", "Rewatched" })]
@@ -412,6 +458,7 @@ public sealed class MoviesTests(ApiFactory factory) : ApiTestBase(factory)
     [InlineData("yearFrom=1869")]
     [InlineData("yearTo=2101")]
     [InlineData("watched=maybe")]
+    [InlineData("tag=cinema&tagMatch=some")]
     [InlineData("ratingFrom=0")]
     [InlineData("ratingTo=11")]
     [InlineData("ratingFrom=high")]

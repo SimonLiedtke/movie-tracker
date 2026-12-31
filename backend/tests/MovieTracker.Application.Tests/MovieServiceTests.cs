@@ -65,7 +65,7 @@ public sealed class MovieServiceTests
     {
         var query = new MovieListQuery(
             "alien", GenreId: Horror, Year: 1979, MovieSort.ReleaseDate, Page: 2, PageSize: 10, new Rating(4), new Rating(8),
-            YearFrom: 1970, YearTo: 1989, Watched: true);
+            YearFrom: 1970, YearTo: 1989, Watched: true, Tags: ["cinema"], TagMatch.All);
         var expected = new PagedResult<MovieSummary>([], 2, 10, 11);
         _movies.ListResult = expected;
 

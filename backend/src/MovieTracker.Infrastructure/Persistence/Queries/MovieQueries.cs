@@ -58,6 +58,15 @@ internal static class MovieQueries
                 .Select(entry => entry.Rating)
                 .FirstOrDefault()!.Value));
 
+    /// <summary>Movies that the user has given one of these tags, in the diary or on the watchlist.</summary>
+    public static IQueryable<Movie> WithAnyTagOf(
+        this IQueryable<Movie> movies, string[] tags, MovieTrackerDbContext db, Guid userId) =>
+        movies.Where(movie =>
+            db.DiaryEntries.Any(entry =>
+                entry.MovieId == movie.Id && entry.UserId == userId && entry.Tags.Any(tag => tags.Contains(tag))) ||
+            db.WatchlistItems.Any(item =>
+                item.MovieId == movie.Id && item.UserId == userId && item.Tags.Any(tag => tags.Contains(tag))));
+
     /// <summary>Watchlist items that match the filter.</summary>
     public static IQueryable<WatchlistItem> Matching(
         this IQueryable<WatchlistItem> items, WatchlistFilter filter, MovieTrackerDbContext db)
