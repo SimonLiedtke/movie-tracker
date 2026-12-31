@@ -36,6 +36,7 @@ const SORT_OPTIONS: { value: MovieSort; label: string }[] = [
 const props = defineProps<{
   search?: string;
   genreId?: string;
+  watched?: string;
   yearFrom?: string;
   yearTo?: string;
   ratingFrom?: string;
@@ -50,9 +51,15 @@ const api = useApi();
 const number = (value: string | undefined) =>
   value === undefined ? undefined : Number(value) || undefined;
 
+/** Anything else in the URL is dropped: both watched and unwatched movies. */
+function parseWatched(value: string | undefined): boolean | undefined {
+  return value === 'true' ? true : value === 'false' ? false : undefined;
+}
+
 const query = computed<MovieQuery>(() => ({
   search: props.search,
   genreId: number(props.genreId),
+  watched: parseWatched(props.watched),
   yearFrom: number(props.yearFrom),
   yearTo: number(props.yearTo),
   ratingFrom: number(props.ratingFrom),
@@ -64,8 +71,16 @@ const query = computed<MovieQuery>(() => ({
 
 /** Whether a filter is set (the sort order and the page are none). */
 const hasFilter = computed(() => {
-  const { search, genreId, yearFrom, yearTo, ratingFrom, ratingTo } = query.value;
-  return !!(search || genreId || yearFrom || yearTo || ratingFrom || ratingTo);
+  const { search, genreId, watched, yearFrom, yearTo, ratingFrom, ratingTo } = query.value;
+  return !!(
+    search ||
+    genreId ||
+    watched !== undefined ||
+    yearFrom ||
+    yearTo ||
+    ratingFrom ||
+    ratingTo
+  );
 });
 
 const genres = ref<Genre[]>([]);
@@ -136,7 +151,7 @@ function onSearch(value: string): void {
 }
 
 function onFilter(
-  key: 'genreId' | 'yearFrom' | 'yearTo' | 'ratingFrom' | 'ratingTo' | 'sort',
+  key: 'genreId' | 'watched' | 'yearFrom' | 'yearTo' | 'ratingFrom' | 'ratingTo' | 'sort',
   value: string,
 ): void {
   updateQuery({ [key]: value || undefined });
@@ -183,7 +198,7 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
 
   <div class="box">
     <div class="columns is-multiline">
-      <div class="column is-12-tablet is-6-desktop">
+      <div class="column is-12-tablet is-3-desktop">
         <div class="field">
           <label class="label" for="search">Search my movies</label>
           <div class="control">
@@ -198,7 +213,7 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
           </div>
         </div>
       </div>
-      <div class="column is-6-tablet is-3-desktop">
+      <div class="column is-4-tablet is-3-desktop">
         <div class="field">
           <label class="label" for="genre">Genre</label>
           <div class="control">
@@ -221,7 +236,25 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
           </div>
         </div>
       </div>
-      <div class="column is-6-tablet is-3-desktop">
+      <div class="column is-4-tablet is-3-desktop">
+        <div class="field">
+          <label class="label" for="watched">Watched</label>
+          <div class="control">
+            <div class="select is-fullwidth">
+              <select
+                id="watched"
+                :value="String(query.watched ?? '')"
+                @change="onFilter('watched', ($event.target as HTMLSelectElement).value)"
+              >
+                <option value="">All</option>
+                <option value="true">Watched Only</option>
+                <option value="false">Unwatched Only</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="column is-4-tablet is-3-desktop">
         <div class="field">
           <label class="label" for="sort">Sort by</label>
           <div class="control">

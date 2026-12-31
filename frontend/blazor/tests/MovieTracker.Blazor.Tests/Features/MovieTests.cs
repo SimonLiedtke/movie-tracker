@@ -93,6 +93,35 @@ public class MovieListTests : AppTest
         Assert.Equal("/movies?sort=-createdAt&yearTo=1999", CurrentUrl);
     }
 
+    [Theory]
+    [InlineData("/movies", "", "")]
+    [InlineData("/movies?watched=true", "true", "watched=true&")]
+    [InlineData("/movies?watched=false", "false", "watched=false&")]
+    [InlineData("/movies?watched=maybe", "", "")]
+    public async Task The_watched_filter_of_the_URL_is_shown_and_sent(string url, string selected, string filter)
+    {
+        var app = await OpenAsync(url);
+
+        Assert.Equal(selected, app.Find("#watched").GetAttribute("value"));
+        Assert.Equal($"?{filter}sort=title&page=1&pageSize=24", Backend.Last(HttpMethod.Get, "/api/movies").Query);
+    }
+
+    [Fact]
+    public async Task Choosing_watched_or_unwatched_movies_goes_back_to_the_first_page()
+    {
+        var app = await OpenAsync("/movies?page=3&search=a");
+        Assert.Equal(["All", "Watched Only", "Unwatched Only"], app.FindAll("#watched option").Select(o => o.TextContent));
+
+        app.Find("#watched").Change("false");
+        Assert.Equal("/movies?search=a&watched=false", CurrentUrl);
+
+        app.Find("#watched").Change("true");
+        Assert.Equal("/movies?search=a&watched=true", CurrentUrl);
+
+        app.Find("#watched").Change("");
+        Assert.Equal("/movies?search=a", CurrentUrl);
+    }
+
     [Fact]
     public async Task The_rating_range_of_the_URL_is_shown_and_cannot_be_reversed()
     {
@@ -123,6 +152,8 @@ public class MovieListTests : AppTest
     }
 
     [Theory]
+    [InlineData("/movies?watched=true")]
+    [InlineData("/movies?watched=false")]
     [InlineData("/movies?yearFrom=1990")]
     [InlineData("/movies?yearTo=1980")]
     [InlineData("/movies?ratingFrom=9")]

@@ -52,6 +52,7 @@ public enum MovieSort
 /// <param name="YearTo">Movies released in this year or earlier. Movies without a release date do not match.</param>
 /// <param name="RatingFrom">Movies whose latest rating is at least this. Movies without a rating do not match.</param>
 /// <param name="RatingTo">Movies whose latest rating is at most this. Movies without a rating do not match.</param>
+/// <param name="Watched">True: only movies in the user's diary; false: only movies that are not; null: both.</param>
 public sealed record MovieListQuery(
     string? Search,
     int? GenreId,
@@ -62,7 +63,8 @@ public sealed record MovieListQuery(
     Rating? RatingFrom = null,
     Rating? RatingTo = null,
     int? YearFrom = null,
-    int? YearTo = null);
+    int? YearTo = null,
+    bool? Watched = null);
 
 /// <summary>
 /// One search hit: either one of the user's manually added movies (<see cref="MovieId"/> set, no <see cref="TmdbId"/>)

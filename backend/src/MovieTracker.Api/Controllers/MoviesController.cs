@@ -31,6 +31,7 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
     /// and/or <paramref name="ratingTo"/> (in half stars), only movies whose latest rating is in this range; unrated
     /// movies are left out. With <paramref name="yearFrom"/> and/or <paramref name="yearTo"/>, only movies released in
     /// these years (both included); movies without a release date are left out.
+    /// <paramref name="watched"/> leaves only the movies with (true) or without (false) a diary entry of the user.
     /// </summary>
     [HttpGet(Name = "listMovies")]
     [ProducesResponseType<PagedResponse<MovieSummaryResponse>>(StatusCodes.Status200OK)]
@@ -43,6 +44,7 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
         [FromQuery, Range(1870, 2100)] int? yearTo = null,
         [FromQuery, Range(Rating.MinHalfStars, Rating.MaxHalfStars)] int? ratingFrom = null,
         [FromQuery, Range(Rating.MinHalfStars, Rating.MaxHalfStars)] int? ratingTo = null,
+        [FromQuery] bool? watched = null,
         [FromQuery, AllowedValues("title", "-title", "releaseDate", "-releaseDate", "createdAt", "-createdAt")]
         string sort = "title",
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
@@ -81,7 +83,8 @@ public sealed class MoviesController(MovieService movies, DiaryService diary) : 
             ratingFrom is { } lowest ? new Rating(lowest) : null,
             ratingTo is { } highest ? new Rating(highest) : null,
             yearFrom,
-            yearTo);
+            yearTo,
+            watched);
         var result = await movies.ListAsync(User.GetUserId(), query, cancellationToken);
         return result.ToResponse(movie => movie.ToResponse());
     }

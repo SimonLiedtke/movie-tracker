@@ -7,7 +7,7 @@ import { MovieList } from './movie-list';
 
 const EMPTY = { items: [], page: 1, pageSize: 24, totalCount: 0 };
 
-describe('Movie list range filters', () => {
+describe('Movie list filters', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
 
@@ -79,6 +79,31 @@ describe('Movie list range filters', () => {
     await choose('ratingFrom', '');
     expect(url()).toBe('/movies?ratingTo=9');
     await answer('ratingTo=9&');
+  });
+
+  it('filters by watched or unwatched movies', async () => {
+    await open('/movies?watched=maybe', '');
+    expect(select('watched').value).toBe('');
+    expect(Array.from(select('watched').options).map((option) => option.text)).toEqual([
+      'All',
+      'Watched Only',
+      'Unwatched Only',
+    ]);
+
+    await choose('watched', 'true');
+    expect(url()).toBe('/movies?watched=true');
+    await answer('watched=true&');
+
+    await choose('watched', '');
+    expect(url()).toBe('/movies');
+    await answer('');
+  });
+
+  it('shows the unwatched filter of the URL, which can be cleared', async () => {
+    await open('/movies?watched=false', 'watched=false&');
+
+    expect(select('watched').value).toBe('false');
+    expect(page().querySelector('.notification button')).not.toBeNull(); // Clears the filters.
   });
 
   it('filters by the chosen range of release years', async () => {

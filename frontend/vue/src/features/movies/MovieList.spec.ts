@@ -108,7 +108,9 @@ describe('MovieList', () => {
   });
 
   it('ignores nonsense in the URL', async () => {
-    const { page } = await open('/movies?sort=bogus&genreId=abc&yearFrom=&yearTo=x&page=0');
+    const { page } = await open(
+      '/movies?sort=bogus&genreId=abc&watched=maybe&yearFrom=&yearTo=x&page=0',
+    );
     moviesRequest('sort=title&page=1&pageSize=24').flush(paged([]));
     await flushPromises();
 
@@ -195,6 +197,42 @@ describe('MovieList', () => {
       yearFrom: '1970',
       yearTo: '1979',
     });
+    expect(page.find('.notification button').exists()).toBe(true); // Clears the filters.
+  });
+
+  it('filters by watched or unwatched movies, starting again at the first page', async () => {
+    const { page, router } = await open('/movies?page=2');
+    moviesRequest('sort=title&page=2&pageSize=24').flush(
+      paged([ALIEN], { page: 2, totalCount: 30 }),
+    );
+    await flushPromises();
+    const watched = page.get<HTMLSelectElement>('#watched');
+    expect(watched.element.value).toBe('');
+    expect(watched.findAll('option').map((option) => option.text())).toEqual([
+      'All',
+      'Watched Only',
+      'Unwatched Only',
+    ]);
+
+    await watched.setValue('true');
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ watched: 'true' });
+    moviesRequest('watched=true&sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
+    await flushPromises();
+
+    await watched.setValue('');
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({});
+    moviesRequest('sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
+    await flushPromises();
+  });
+
+  it('shows the unwatched filter of the URL, which can be cleared', async () => {
+    const { page } = await open('/movies?watched=false');
+    moviesRequest('watched=false&sort=title&page=1&pageSize=24').flush(paged([]));
+    await flushPromises();
+
+    expect(page.get<HTMLSelectElement>('#watched').element.value).toBe('false');
     expect(page.find('.notification button').exists()).toBe(true); // Clears the filters.
   });
 

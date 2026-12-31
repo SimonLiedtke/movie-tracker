@@ -73,6 +73,8 @@ export type MovieSort =
 export interface MovieQuery {
   search?: string;
   genreId?: number;
+  /** True: only movies in the diary; false: only movies that are not. */
+  watched?: boolean;
   /** Only movies released in this year or later. Movies without a release date do not match. */
   yearFrom?: number;
   /** Only movies released in this year or earlier. Movies without a release date do not match. */
