@@ -51,8 +51,11 @@ describe('LetterboxdImport', () => {
 
   afterEach(() => http.verify());
 
-  /** The poll starts on a timer, so the request comes a moment after navigating. */
-  const nextRequest = (url: string) => vi.waitFor(() => http.expectOne(url));
+  /**
+   * The poll runs on a timer: the first request comes a moment after navigating, each further one a
+   * second after the last. `waitFor` gives up after a second by default, which would be a race.
+   */
+  const nextRequest = (url: string) => vi.waitFor(() => http.expectOne(url), { timeout: 4000 });
 
   const page = () => harness.routeNativeElement as HTMLElement;
   const text = () => page().textContent!.replace(/\s+/g, ' ');
