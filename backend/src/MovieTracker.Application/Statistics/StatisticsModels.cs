@@ -11,6 +11,7 @@ namespace MovieTracker.Application.Statistics;
 /// <param name="AllTags">Every tag of the diary, most used first: what the viewings can be filtered by.</param>
 /// <param name="ThisYear">The year that is now, which is the one <see cref="StatisticsPeriod.ThisYear"/> stands for.</param>
 /// <param name="ViewingsPerMonth">The twelve months of the period, January first, including the ones without a viewing.</param>
+/// <param name="ViewingsPerWeekday">The seven days of the week, Monday first, including the ones without a viewing.</param>
 /// <param name="Ratings">How often each rating was given, every rating from half a star to five, lowest first.</param>
 /// <param name="Genres">The genres of the watched movies, most watched first.</param>
 /// <param name="ViewingsWithoutGenre">
@@ -37,6 +38,7 @@ public sealed record StatisticsView(
     IReadOnlyList<string> AllTags,
     int ThisYear,
     IReadOnlyList<MonthlyViewings> ViewingsPerMonth,
+    IReadOnlyList<WeekdayViewings> ViewingsPerWeekday,
     IReadOnlyList<RatingCount> Ratings,
     IReadOnlyList<GenreStatistics> Genres,
     int ViewingsWithoutGenre,
@@ -92,6 +94,9 @@ public sealed record ViewingTotals(
 /// <param name="Year">The year of the month. Null if the viewings are those of this month in all years.</param>
 /// <param name="Month">From 1 (January) to 12 (December).</param>
 public sealed record MonthlyViewings(int? Year, int Month, int Viewings);
+
+/// <param name="Weekday">From 1 (Monday) to 7 (Sunday), as in ISO 8601.</param>
+public sealed record WeekdayViewings(int Weekday, int Viewings);
 
 /// <summary>The time the viewings are counted in. Whichever it is, the viewings per month have twelve months.</summary>
 public abstract record StatisticsPeriod

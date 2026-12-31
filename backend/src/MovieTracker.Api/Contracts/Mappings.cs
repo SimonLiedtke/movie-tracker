@@ -122,6 +122,9 @@ internal static class Mappings
         statistics.ViewingsPerMonth
             .Select(month => new MonthlyViewingsResponse(month.Year, month.Month, month.Viewings))
             .ToList(),
+        statistics.ViewingsPerWeekday
+            .Select(weekday => new WeekdayViewingsResponse(weekday.Weekday, weekday.Viewings))
+            .ToList(),
         statistics.Ratings.Select(rating => new RatingCountResponse(rating.Rating.HalfStars, rating.Viewings)).ToList(),
         statistics.Genres
             .Select(genre => new GenreStatisticsResponse(genre.Name, genre.Viewings, genre.AverageHalfStars))
