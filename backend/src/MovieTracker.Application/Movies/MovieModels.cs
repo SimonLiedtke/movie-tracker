@@ -7,6 +7,7 @@ namespace MovieTracker.Application.Movies;
 public sealed record MovieRef(Guid Id, string Title, DateOnly? ReleaseDate, string? PosterUrl);
 
 /// <summary>A movie of the user's library, with the user's own numbers (rating, how often watched, watchlist).</summary>
+/// <param name="Tags">Those of all of the user's diary entries for the movie and of its watchlist item, alphabetically.</param>
 public sealed record MovieSummary(
     Guid Id,
     string Title,
@@ -15,7 +16,8 @@ public sealed record MovieSummary(
     IReadOnlyList<Genre> Genres,
     Rating? LatestRating,
     int WatchCount,
-    bool OnWatchlist);
+    bool OnWatchlist,
+    IReadOnlyList<string> Tags);
 
 public sealed record MovieDetail(
     Guid Id,

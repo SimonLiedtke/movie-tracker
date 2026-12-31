@@ -963,6 +963,18 @@ components:
           description: Number of diary entries
         onWatchlist: { type: boolean }
 
+    MovieListItem:
+      allOf:
+        - $ref: '#/components/schemas/MovieSummary'
+        - type: object
+          required: [tags]
+          properties:
+            tags:
+              type: array
+              items: { type: string }
+              description: |
+                The different tags of the user's diary entries for the movie and of its watchlist item, alphabetically
+
     Movie:
       allOf:
         - $ref: '#/components/schemas/MovieSummary'
@@ -1165,7 +1177,7 @@ components:
           properties:
             items:
               type: array
-              items: { $ref: '#/components/schemas/MovieSummary' }
+              items: { $ref: '#/components/schemas/MovieListItem' }
 
     DiaryEntryPage:
       allOf:

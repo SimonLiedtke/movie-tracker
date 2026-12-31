@@ -13,7 +13,8 @@ public sealed record MovieSummaryResponse(
     IReadOnlyList<GenreResponse> Genres,
     int? LatestRating,
     int WatchCount,
-    bool OnWatchlist);
+    bool OnWatchlist,
+    IReadOnlyList<string> Tags);
 
 public sealed record MovieResponse(
     Guid Id,

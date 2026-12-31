@@ -335,6 +335,23 @@ public sealed class MoviesTests(ApiFactory factory) : ApiTestBase(factory)
     }
 
     [Fact]
+    public async Task List_includes_the_tags_of_the_diary_and_the_watchlist()
+    {
+        var movie = await ImportTmdbMovieAsync();
+        await CreateDiaryEntryAsync(movie.Id, watchedOn: "2026-10-01", tags: ["cinema", "with alice"]);
+        await CreateDiaryEntryAsync(movie.Id, watchedOn: "2026-10-02", tags: ["cinema"]);
+        await Client.PutAsJsonAsync($"/api/watchlist/{movie.Id}", new { tags = new[] { "date night" } }, Ct);
+        await CreateMovieAsync("Untagged");
+        // Other users' tags are not shown.
+        await Bob.PutAsJsonAsync($"/api/watchlist/{movie.Id}", new { tags = new[] { "secret" } }, Ct);
+
+        var result = await GetAsync<PagedResponse<MovieSummaryResponse>>("/api/movies");
+
+        Assert.Equal(["cinema", "date night", "with alice"], result.Items.Single(item => item.Id == movie.Id).Tags);
+        Assert.Empty(result.Items.Single(item => item.Title == "Untagged").Tags);
+    }
+
+    [Fact]
     public async Task List_does_not_filter_by_the_tags_of_other_users()
     {
         var logged = await ImportTmdbMovieAsync();

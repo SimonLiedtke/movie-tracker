@@ -93,7 +93,8 @@ internal static class Mappings
         movie.Genres.Select(ToResponse).ToList(),
         movie.LatestRating?.HalfStars,
         movie.WatchCount,
-        movie.OnWatchlist);
+        movie.OnWatchlist,
+        movie.Tags);
 
     public static MovieResponse ToResponse(this MovieDetail movie) => new(
         movie.Id,
