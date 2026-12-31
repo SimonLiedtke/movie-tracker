@@ -709,29 +709,14 @@ paths:
       operationId: getStatistics
       summary: What the user's diary adds up to
       description: |
-        The user's own totals, their viewings per month of this year, how often they gave each
-        rating, and the genres and tags of what they watched. Counted over their own viewings only.
-      responses:
-        '200':
-          description: The statistics of the user's diary
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Statistics' }
-
-  /api/statistics/viewings-per-month:
-    get:
-      tags: [Statistics]
-      operationId: getViewingsPerMonth
-      summary: The user's viewings per month, for a period and tags
-      description: |
-        Like `viewingsPerMonth` of the statistics, but for a chosen period and only for viewings with certain tags.
-        The tags decide which viewings are counted, not which months are listed: a month without a match is a zero.
+        The totals of the user's whole diary, and the viewings per month, how often each rating was given, the
+        genres, decades, runtimes and tags of the viewings that match the filters. Counted over their own viewings only.
       parameters:
         - name: period
           in: query
           description: |
-            `thisYear`, a year, e.g. `2025`, or `allTime`, which adds up each month over all years: its January
-            is the sum of every January in the diary. The answer always has twelve months.
+            Only viewings of `thisYear` or of a year, e.g. `2025`. `allTime` counts the whole diary; each month of
+            `viewingsPerMonth` is then the sum over all years.
           schema:
             type: string
             pattern: '^(thisYear|allTime|[1-9][0-9]{3})$'
@@ -741,12 +726,10 @@ paths:
         - $ref: '#/components/parameters/TagMatch'
       responses:
         '200':
-          description: The twelve months, January first, including the ones without a viewing
+          description: The statistics of the user's diary
           content:
             application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/MonthlyViewings' }
+              schema: { $ref: '#/components/schemas/Statistics' }
         '400': { $ref: '#/components/responses/ValidationError' }
 
   /api/imports/letterboxd:
@@ -1203,8 +1186,12 @@ components:
 
     Statistics:
       type: object
+      description: |
+        The totals and all tags are those of the whole diary, everything else those of the viewings that match the filters.
       required:
         - totals
+        - allTags
+        - thisYear
         - viewingsPerMonth
         - ratings
         - genres
@@ -1212,12 +1199,20 @@ components:
         - decades
         - viewingsWithoutReleaseDate
         - runtimes
+        - viewingsWithoutRuntime
         - tags
       properties:
         totals: { $ref: '#/components/schemas/ViewingTotals' }
+        allTags:
+          type: array
+          description: Every tag of the diary, most used first. These are what the viewings can be filtered by.
+          items: { type: string }
+        thisYear:
+          type: integer
+          description: The year that the period `thisYear` stands for.
         viewingsPerMonth:
           type: array
-          description: The twelve months of this year, January first, including the ones without a viewing.
+          description: The twelve months of the period, January first, including the ones without a viewing.
           items: { $ref: '#/components/schemas/MonthlyViewings' }
         ratings:
           type: array
@@ -1245,16 +1240,19 @@ components:
           type: array
           description: |
             How long the watched movies are, in fixed bands, shortest first. Only the viewings of movies that say
-            how long they are, which `viewingsWithKnownRuntime` counts.
+            how long they are.
           items: { $ref: '#/components/schemas/RuntimeViewings' }
+        viewingsWithoutRuntime:
+          type: integer
+          description: Viewings of movies that do not say how long they are, which `runtimes` cannot account for.
         tags:
           type: array
-          description: All tags of the viewings, most used first; equally used ones alphabetically.
+          description: The tags of the matching viewings, most used first; equally used ones alphabetically.
           items: { $ref: '#/components/schemas/TagStatistics' }
 
     ViewingTotals:
       type: object
-      description: The whole diary in numbers, over its whole time, not only the months of the chart.
+      description: The whole diary in numbers, over its whole time, whatever the filters are.
       required:
         - viewings
         - movies

@@ -12,7 +12,7 @@
 
 <ErrorNotification Error="error" OnDismiss="() => error = null" />
 
-@if (loading)
+@if (loading && statistics is null)
 {
     <progress class="progress is-small is-link" max="100">Loading…</progress>
 }
@@ -75,8 +75,7 @@
             }
         </p>
 
-        <h2 class="title is-5">Viewings per month</h2>
-        <div class="box">
+        <div class="box" data-test="filters">
             <div class="field">
                 <label class="label" for="period">Period</label>
                 <div class="control">
@@ -92,149 +91,182 @@
                     </div>
                 </div>
             </div>
-            <TagFilter Available="data.Tags.Select(tag => tag.Tag)" Selected="query.Tag ?? []" OnChange="OnTags"
+            <TagFilter Available="data.AllTags" Selected="query.Tag ?? []" OnChange="OnTags"
                        Match="query.TagMatch ?? TagMatch.Any" Items="viewings" OnMatchChange="OnTagMatch" />
-            <div data-test="months" aria-busy="@(loadingMonths ? "true" : "false")">
-                @{
-                    var months = HasFilter(shownQuery) ? filteredMonths : data.ViewingsPerMonth;
-                    var mostPerMonth = Most(months.Select(row => row.Viewings));
-                }
-                @foreach (var month in months)
-                {
-                    <div class="mb-3">
-                        <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-                            <span>@MonthLabel(month)</span>
-                            <span>@month.Viewings</span>
+        </div>
+
+        @if (!failed)
+        {
+            <div data-test="views" aria-busy="@(loading ? "true" : "false")">
+                <details class="mb-5" open>
+                    <summary class="is-clickable mb-3">
+                        <h2 class="title is-5 is-inline">Viewings per month</h2>
+                    </summary>
+                    <div class="box">
+                        <div data-test="months">
+                            @{
+                                var mostPerMonth = Most(data.ViewingsPerMonth.Select(row => row.Viewings));
+                            }
+                            @foreach (var month in data.ViewingsPerMonth)
+                            {
+                                <div class="mb-3">
+                                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                                        <span>@MonthLabel(month)</span>
+                                        <span>@month.Viewings</span>
+                                    </div>
+                                    <progress class="progress is-small is-link" value="@month.Viewings" max="@mostPerMonth">
+                                        @month.Viewings
+                                    </progress>
+                                </div>
+                            }
                         </div>
-                        <progress class="progress is-small is-link" value="@month.Viewings" max="@mostPerMonth">
-                            @month.Viewings
-                        </progress>
                     </div>
-                }
+                </details>
+
+                <details class="mb-5" open>
+                    <summary class="is-clickable mb-3">
+                        <h2 class="title is-5 is-inline">Ratings</h2>
+                    </summary>
+                    <div class="box" data-test="ratings">
+                        @foreach (var rating in data.Ratings)
+                        {
+                            <div class="mb-3">
+                                <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                                    <span>@RatingFormat.Format(rating.Rating)</span>
+                                    <span>@rating.Viewings</span>
+                                </div>
+                                <progress class="progress is-small is-warning" value="@rating.Viewings" max="@Most(data.Ratings.Select(row => row.Viewings))">
+                                    @rating.Viewings
+                                </progress>
+                            </div>
+                        }
+                        @if (data.Ratings.All(rating => rating.Viewings == 0))
+                        {
+                            <p class="has-text-grey">No rated viewings.</p>
+                        }
+                    </div>
+                </details>
+
+                <details class="mb-5" open>
+                    <summary class="is-clickable mb-3">
+                        <h2 class="title is-5 is-inline">Genres</h2>
+                    </summary>
+                    <div class="box" data-test="genres">
+                        @foreach (var genre in data.Genres)
+                        {
+                            <div class="mb-3">
+                                <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                                    <span>@genre.Name</span>
+                                    <span>@genre.Viewings · @Stars(genre.AverageRating)</span>
+                                </div>
+                                <progress class="progress is-small is-info" value="@genre.Viewings" max="@Most(data.Genres.Select(row => row.Viewings))">
+                                    @genre.Viewings
+                                </progress>
+                            </div>
+                        }
+                        @if (data.ViewingsWithoutGenre > 0)
+                        {
+                            <p class="has-text-grey" data-test="without-genre">
+                                <a href="@DiaryUrl(data, "genre")">@data.ViewingsWithoutGenre viewings of movies without a genre</a>.
+                            </p>
+                        }
+                        else if (data.Genres.Count == 0)
+                        {
+                            <p class="has-text-grey">Nothing to show.</p>
+                        }
+                    </div>
+                </details>
+
+                <details class="mb-5" open>
+                    <summary class="is-clickable mb-3">
+                        <h2 class="title is-5 is-inline">Decades</h2>
+                    </summary>
+                    <div class="box" data-test="decades">
+                        @foreach (var decade in data.Decades)
+                        {
+                            <div class="mb-3">
+                                <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                                    <span>@(decade.Decade)s</span>
+                                    <span>@decade.Viewings</span>
+                                </div>
+                                <progress class="progress is-small is-primary" value="@decade.Viewings" max="@Most(data.Decades.Select(row => row.Viewings))">
+                                    @decade.Viewings
+                                </progress>
+                            </div>
+                        }
+                        @if (data.ViewingsWithoutReleaseDate > 0)
+                        {
+                            <p class="has-text-grey" data-test="without-release-date">
+                                <a href="@DiaryUrl(data, "releaseDate")">@data.ViewingsWithoutReleaseDate viewings of movies that do not say when they came out</a>.
+                            </p>
+                        }
+                        else if (data.Decades.Count == 0)
+                        {
+                            <p class="has-text-grey">Nothing to show.</p>
+                        }
+                    </div>
+                </details>
+
+                <details class="mb-5" open>
+                    <summary class="is-clickable mb-3">
+                        <h2 class="title is-5 is-inline">Runtimes</h2>
+                    </summary>
+                    <div class="box" data-test="runtimes">
+                        @foreach (var band in data.Runtimes)
+                        {
+                            <div class="mb-3">
+                                <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                                    <span>@RuntimeLabel(band)</span>
+                                    <span>@band.Viewings</span>
+                                </div>
+                                <progress class="progress is-small is-danger" value="@band.Viewings" max="@Most(data.Runtimes.Select(row => row.Viewings))">
+                                    @band.Viewings
+                                </progress>
+                            </div>
+                        }
+                        @if (data.ViewingsWithoutRuntime > 0)
+                        {
+                            var withRuntime = data.Runtimes.Sum(band => band.Viewings);
+                            <p class="has-text-grey" data-test="without-runtime">
+                                Over @withRuntime of @(withRuntime + data.ViewingsWithoutRuntime) viewings;
+                                <a href="@DiaryUrl(data, "runtime")">the others do not say how long they are</a>.
+                            </p>
+                        }
+                    </div>
+                </details>
+
+                <details class="mb-5" open>
+                    <summary class="is-clickable mb-3">
+                        <h2 class="title is-5 is-inline">Tags</h2>
+                    </summary>
+                    <div class="box" data-test="tags">
+                        @foreach (var tag in showAllTags ? data.Tags : data.Tags.Take(TopTags))
+                        {
+                            <div class="mb-3" @key="tag.Tag">
+                                <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                                    <span>@tag.Tag</span>
+                                    <span>@tag.Viewings · @Stars(tag.AverageRating)</span>
+                                </div>
+                                <progress class="progress is-small is-success" value="@tag.Viewings" max="@Most(data.Tags.Select(row => row.Viewings))">
+                                    @tag.Viewings
+                                </progress>
+                            </div>
+                        }
+                        @if (data.Tags.Count > TopTags)
+                        {
+                            <button type="button" class="button is-small" aria-expanded="@(showAllTags ? "true" : "false")"
+                                    @onclick="() => showAllTags = !showAllTags">
+                                @(showAllTags ? $"Show top {TopTags}" : $"Show all {data.Tags.Count} tags")
+                            </button>
+                        }
+                        @if (data.Tags.Count == 0)
+                        {
+                            <p class="has-text-grey">No tagged viewings.</p>
+                        }
+                    </div>
+                </details>
             </div>
-        </div>
-
-        <h2 class="title is-5">Ratings</h2>
-        <div class="box" data-test="ratings">
-            @foreach (var rating in data.Ratings)
-            {
-                <div class="mb-3">
-                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-                        <span>@RatingFormat.Format(rating.Rating)</span>
-                        <span>@rating.Viewings</span>
-                    </div>
-                    <progress class="progress is-small is-warning" value="@rating.Viewings" max="@Most(data.Ratings.Select(row => row.Viewings))">
-                        @rating.Viewings
-                    </progress>
-                </div>
-            }
-            @if (data.Totals.RatedViewings == 0)
-            {
-                <p class="has-text-grey">You have not rated a viewing yet.</p>
-            }
-        </div>
-
-        <h2 class="title is-5">Genres</h2>
-        <div class="box" data-test="genres">
-            @foreach (var genre in data.Genres)
-            {
-                <div class="mb-3">
-                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-                        <span>@genre.Name</span>
-                        <span>@genre.Viewings · @Stars(genre.AverageRating)</span>
-                    </div>
-                    <progress class="progress is-small is-info" value="@genre.Viewings" max="@Most(data.Genres.Select(row => row.Viewings))">
-                        @genre.Viewings
-                    </progress>
-                </div>
-            }
-            @if (data.ViewingsWithoutGenre > 0)
-            {
-                <p class="has-text-grey" data-test="without-genre">
-                    <a href="/diary?missing=genre">@data.ViewingsWithoutGenre viewings of movies without a genre</a>.
-                </p>
-            }
-            else if (data.Genres.Count == 0)
-            {
-                <p class="has-text-grey">Nothing to show yet.</p>
-            }
-        </div>
-
-        <h2 class="title is-5">Decades</h2>
-        <div class="box" data-test="decades">
-            @foreach (var decade in data.Decades)
-            {
-                <div class="mb-3">
-                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-                        <span>@(decade.Decade)s</span>
-                        <span>@decade.Viewings</span>
-                    </div>
-                    <progress class="progress is-small is-primary" value="@decade.Viewings" max="@Most(data.Decades.Select(row => row.Viewings))">
-                        @decade.Viewings
-                    </progress>
-                </div>
-            }
-            @if (data.ViewingsWithoutReleaseDate > 0)
-            {
-                <p class="has-text-grey" data-test="without-release-date">
-                    <a href="/diary?missing=releaseDate">@data.ViewingsWithoutReleaseDate viewings of movies that do not say when they came out</a>.
-                </p>
-            }
-            else if (data.Decades.Count == 0)
-            {
-                <p class="has-text-grey">Nothing to show yet.</p>
-            }
-        </div>
-
-        <h2 class="title is-5">Runtimes</h2>
-        <div class="box" data-test="runtimes">
-            @foreach (var band in data.Runtimes)
-            {
-                <div class="mb-3">
-                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-                        <span>@RuntimeLabel(band)</span>
-                        <span>@band.Viewings</span>
-                    </div>
-                    <progress class="progress is-small is-danger" value="@band.Viewings" max="@Most(data.Runtimes.Select(row => row.Viewings))">
-                        @band.Viewings
-                    </progress>
-                </div>
-            }
-            @if (data.Totals.ViewingsWithKnownRuntime < data.Totals.Viewings)
-            {
-                <p class="has-text-grey" data-test="without-runtime">
-                    Over @data.Totals.ViewingsWithKnownRuntime of @data.Totals.Viewings viewings;
-                    <a href="/diary?missing=runtime">the others do not say how long they are</a>.
-                </p>
-            }
-        </div>
-
-        <h2 class="title is-5">Tags</h2>
-        <div class="box" data-test="tags">
-            @foreach (var tag in showAllTags ? data.Tags : data.Tags.Take(TopTags))
-            {
-                <div class="mb-3" @key="tag.Tag">
-                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-                        <span>@tag.Tag</span>
-                        <span>@tag.Viewings · @Stars(tag.AverageRating)</span>
-                    </div>
-                    <progress class="progress is-small is-success" value="@tag.Viewings" max="@Most(data.Tags.Select(row => row.Viewings))">
-                        @tag.Viewings
-                    </progress>
-                </div>
-            }
-            @if (data.Tags.Count > TopTags)
-            {
-                <button type="button" class="button is-small" aria-expanded="@(showAllTags ? "true" : "false")"
-                        @onclick="() => showAllTags = !showAllTags">
-                    @(showAllTags ? $"Show top {TopTags}" : $"Show all {data.Tags.Count} tags")
-                </button>
-            }
-            @if (data.Tags.Count == 0)
-            {
-                <p class="has-text-grey">You have not tagged a viewing yet.</p>
-            }
-        </div>
+        }
     }
 }
 
@@ -244,21 +276,17 @@
 
     private const string AllTime = "allTime";
 
-    // The filters of the viewings per month, from the URL's query parameters.
+    // The filters, from the URL's query parameters.
     [SupplyParameterFromQuery(Name = "period")] public string? Period { get; set; }
 
     [SupplyParameterFromQuery(Name = "tag")] public string[]? Tag { get; set; }
 
     [SupplyParameterFromQuery(Name = "tagMatch")] public string? TagMatchText { get; set; }
 
-    /// <summary>The filters of the viewings per month; the rest of the page is about the whole diary.</summary>
-    private MonthlyViewingsQuery query = new();
+    /// <summary>The filters of everything but the totals, which are those of the whole diary.</summary>
+    private StatisticsQuery query = new();
 
-    /// <summary>The filters of the months that are shown, which lag behind <see cref="query"/> while loading.</summary>
-    private MonthlyViewingsQuery shownQuery = new();
-    private IReadOnlyList<MonthlyViewings> filteredMonths = [];
     private string? loadedKey;
-    private bool loadingMonths;
 
     /// <summary>Numbers the requests, so that the answer to an outdated one is ignored.</summary>
     private int latestLoad;
@@ -266,6 +294,9 @@
     private bool showAllTags;
     private StatisticsData? statistics;
     private bool loading = true;
+
+    /// <summary>Whether there is no answer for the filters. The totals and the filters are still there then.</summary>
+    private bool failed;
     private ApiError? error;
 
     /// <summary>Bars are drawn against the busiest row, so the tallest one always fills its track.</summary>
@@ -288,25 +319,9 @@
     private static string Stars(decimal? halfStars) =>
         halfStars is { } rating ? (rating / 2).ToString("0.0", CultureInfo.InvariantCulture) : "–";
 
-    protected override async Task OnInitializedAsync()
-    {
-        try
-        {
-            statistics = await Api.Statistics.GetAsync();
-        }
-        catch (Exception failure)
-        {
-            error = ApiError.From(failure);
-        }
-        finally
-        {
-            loading = false;
-        }
-    }
-
     protected override async Task OnParametersSetAsync()
     {
-        query = new MonthlyViewingsQuery(
+        query = new StatisticsQuery(
             ParsePeriod(Period), Tags.Filter(Tag), TagMatchText == "all" ? TagMatch.All : null);
 
         // What the request depends on: the match mode means nothing without tags.
@@ -317,40 +332,35 @@
         }
 
         loadedKey = key;
-        await LoadMonthsAsync(query);
+        await LoadAsync(query);
     }
 
-    /// <summary>Loads the months of the filters. Without any, the statistics have them already.</summary>
-    private async Task LoadMonthsAsync(MonthlyViewingsQuery wanted)
+    private async Task LoadAsync(StatisticsQuery wanted)
     {
         var thisLoad = ++latestLoad;
-        IReadOnlyList<MonthlyViewings> loaded = [];
-        ApiError? failed = null;
-        if (HasFilter(wanted))
+        StatisticsData? loaded = null;
+        ApiError? failure = null;
+        loading = true;
+        try
         {
-            loadingMonths = true;
-            try
-            {
-                loaded = await Api.Statistics.ViewingsPerMonthAsync(wanted);
-            }
-            catch (Exception failure)
-            {
-                failed = ApiError.From(failure);
-            }
-
-            if (thisLoad != latestLoad)
-            {
-                return;
-            }
+            loaded = await Api.Statistics.GetAsync(wanted);
+        }
+        catch (Exception caught)
+        {
+            failure = ApiError.From(caught);
         }
 
-        error = failed ?? error;
-        filteredMonths = loaded;
-        shownQuery = wanted;
-        loadingMonths = false;
-    }
+        if (thisLoad != latestLoad)
+        {
+            return;
+        }
 
-    private static bool HasFilter(MonthlyViewingsQuery filters) => filters.Period is not null || filters.Tag is not null;
+        // The previous answer stays, for the totals and the filters.
+        statistics = loaded ?? statistics;
+        failed = loaded is null;
+        error = failure;
+        loading = false;
+    }
 
     /// <summary>
     /// The period of a URL. Anything else is dropped: the API answers 400 for a value it does not know. This year
@@ -368,14 +378,28 @@
         IEnumerable<int> years = data.Totals is { FirstViewingOn: { } first, LastViewingOn: { } last }
             ? Enumerable.Range(first.Year, last.Year - first.Year + 1)
             : [];
-        // The year of the server, which decides what "this year" is.
-        years = years.Except(data.ViewingsPerMonth.Take(1).Select(month => month.Year).OfType<int>());
+        years = years.Except([data.ThisYear]);
         if (query.Period is { } period && period != AllTime)
         {
             years = years.Append(int.Parse(period, CultureInfo.InvariantCulture));
         }
 
         return years.Distinct().OrderDescending().Select(year => year.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// The diary with the viewings that a view leaves out, because their movie does not say what is counted there.
+    /// </summary>
+    private string DiaryUrl(StatisticsData data, string missing)
+    {
+        // The months say which year is counted; they have none if it is all of them.
+        var year = data.ViewingsPerMonth.Select(month => month.Year).FirstOrDefault();
+        return "/diary" + QueryString.Build(
+            ("missing", missing),
+            ("from", year is null ? null : $"{year}-01-01"),
+            ("to", year is null ? null : $"{year}-12-31"),
+            ("tag", query.Tag),
+            ("tagMatch", query.Tag is not null && query.TagMatch == TagMatch.All ? "all" : null));
     }
 
     /// <summary>E.g. "November 2026", or only "November" if it stands for that month in all years.</summary>

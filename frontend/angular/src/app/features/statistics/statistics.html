@@ -3,7 +3,7 @@
 
 <app-error-notification [error]="error()" (dismiss)="error.set(null)" />
 
-@if (loading()) {
+@if (loading() && !statistics()) {
   <progress class="progress is-small is-link" max="100">Loading…</progress>
 }
 
@@ -60,8 +60,7 @@
       }
     </p>
 
-    <h2 class="title is-5">Viewings per month</h2>
-    <div class="box">
+    <div class="box" data-test="filters">
       <div class="field">
         <label class="label" for="period">Period</label>
         <div class="control">
@@ -81,173 +80,207 @@
         </div>
       </div>
       <app-tag-filter
-        [tags]="tagNames()"
+        [tags]="statistics.allTags"
         [selected]="query().tag ?? []"
         (selectedChange)="onTags($event)"
         items="viewings"
         [match]="query().tagMatch ?? 'any'"
         (matchChange)="onTagMatch($event)"
       />
-      <div data-test="months" [attr.aria-busy]="loadingMonths()">
-        @for (month of months(); track month.month) {
-          <div class="mb-3">
-            <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-              <span>{{ monthLabel(month) }}</span>
-              <span>{{ month.viewings }}</span>
+    </div>
+
+    @if (!failed()) {
+      <div data-test="views" [attr.aria-busy]="loading()">
+        <details class="mb-5" open>
+          <summary class="is-clickable mb-3">
+            <h2 class="title is-5 is-inline">Viewings per month</h2>
+          </summary>
+          <div class="box">
+            <div data-test="months">
+              @for (month of statistics.viewingsPerMonth; track month.month) {
+                <div class="mb-3">
+                  <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                    <span>{{ monthLabel(month) }}</span>
+                    <span>{{ month.viewings }}</span>
+                  </div>
+                  <progress
+                    class="progress is-small is-link"
+                    [value]="month.viewings"
+                    [max]="mostPerMonth()"
+                  >
+                    {{ month.viewings }}
+                  </progress>
+                </div>
+              }
             </div>
-            <progress
-              class="progress is-small is-link"
-              [value]="month.viewings"
-              [max]="mostPerMonth()"
-            >
-              {{ month.viewings }}
-            </progress>
           </div>
-        }
+        </details>
+
+        <details class="mb-5" open>
+          <summary class="is-clickable mb-3">
+            <h2 class="title is-5 is-inline">Ratings</h2>
+          </summary>
+          <div class="box" data-test="ratings">
+            @for (rating of statistics.ratings; track rating.rating) {
+              <div class="mb-3">
+                <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                  <span>{{ formatRating(rating.rating) }}</span>
+                  <span>{{ rating.viewings }}</span>
+                </div>
+                <progress
+                  class="progress is-small is-warning"
+                  [value]="rating.viewings"
+                  [max]="mostPerRating()"
+                >
+                  {{ rating.viewings }}
+                </progress>
+              </div>
+            }
+            @if (ratedViewings() === 0) {
+              <p class="has-text-grey">No rated viewings.</p>
+            }
+          </div>
+        </details>
+
+        <details class="mb-5" open>
+          <summary class="is-clickable mb-3">
+            <h2 class="title is-5 is-inline">Genres</h2>
+          </summary>
+          <div class="box" data-test="genres">
+            @for (genre of statistics.genres; track genre.name) {
+              <div class="mb-3">
+                <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                  <span>{{ genre.name }}</span>
+                  <span>{{ genre.viewings }} · {{ stars(genre.averageRating) }}</span>
+                </div>
+                <progress
+                  class="progress is-small is-info"
+                  [value]="genre.viewings"
+                  [max]="mostPerGenre()"
+                >
+                  {{ genre.viewings }}
+                </progress>
+              </div>
+            }
+            @if (statistics.viewingsWithoutGenre) {
+              <p class="has-text-grey" data-test="without-genre">
+                <a routerLink="/diary" [queryParams]="missingIn(statistics, 'genre')">
+                  {{ statistics.viewingsWithoutGenre }} viewings of movies without a genre</a
+                >.
+              </p>
+            }
+            @if (statistics.genres.length === 0 && !statistics.viewingsWithoutGenre) {
+              <p class="has-text-grey">Nothing to show.</p>
+            }
+          </div>
+        </details>
+
+        <details class="mb-5" open>
+          <summary class="is-clickable mb-3">
+            <h2 class="title is-5 is-inline">Decades</h2>
+          </summary>
+          <div class="box" data-test="decades">
+            @for (decade of statistics.decades; track decade.decade) {
+              <div class="mb-3">
+                <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                  <span>{{ decade.decade }}s</span>
+                  <span>{{ decade.viewings }}</span>
+                </div>
+                <progress
+                  class="progress is-small is-primary"
+                  [value]="decade.viewings"
+                  [max]="mostPerDecade()"
+                >
+                  {{ decade.viewings }}
+                </progress>
+              </div>
+            }
+            @if (statistics.viewingsWithoutReleaseDate) {
+              <p class="has-text-grey" data-test="without-release-date">
+                <a routerLink="/diary" [queryParams]="missingIn(statistics, 'releaseDate')">
+                  {{ statistics.viewingsWithoutReleaseDate }} viewings of movies that do not say
+                  when they came out</a
+                >.
+              </p>
+            }
+            @if (statistics.decades.length === 0 && !statistics.viewingsWithoutReleaseDate) {
+              <p class="has-text-grey">Nothing to show.</p>
+            }
+          </div>
+        </details>
+
+        <details class="mb-5" open>
+          <summary class="is-clickable mb-3">
+            <h2 class="title is-5 is-inline">Runtimes</h2>
+          </summary>
+          <div class="box" data-test="runtimes">
+            @for (band of statistics.runtimes; track band.fromMinutes) {
+              <div class="mb-3">
+                <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                  <span>{{ runtimeLabel(band) }}</span>
+                  <span>{{ band.viewings }}</span>
+                </div>
+                <progress
+                  class="progress is-small is-danger"
+                  [value]="band.viewings"
+                  [max]="mostPerRuntime()"
+                >
+                  {{ band.viewings }}
+                </progress>
+              </div>
+            }
+            @if (statistics.viewingsWithoutRuntime) {
+              <p class="has-text-grey" data-test="without-runtime">
+                Over {{ viewingsWithRuntime() }} of
+                {{ viewingsWithRuntime() + statistics.viewingsWithoutRuntime }} viewings;
+                <a routerLink="/diary" [queryParams]="missingIn(statistics, 'runtime')"
+                  >the others do not say how long they are</a
+                >.
+              </p>
+            }
+          </div>
+        </details>
+
+        <details class="mb-5" open>
+          <summary class="is-clickable mb-3">
+            <h2 class="title is-5 is-inline">Tags</h2>
+          </summary>
+          <div class="box" data-test="tags">
+            @for (tag of shownTags(); track tag.tag) {
+              <div class="mb-3">
+                <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                  <span>{{ tag.tag }}</span>
+                  <span>{{ tag.viewings }} · {{ stars(tag.averageRating) }}</span>
+                </div>
+                <progress
+                  class="progress is-small is-success"
+                  [value]="tag.viewings"
+                  [max]="mostPerTag()"
+                >
+                  {{ tag.viewings }}
+                </progress>
+              </div>
+            }
+            @if (statistics.tags.length > topTags) {
+              <button
+                type="button"
+                class="button is-small"
+                [attr.aria-expanded]="showAllTags()"
+                (click)="showAllTags.set(!showAllTags())"
+              >
+                {{
+                  showAllTags()
+                    ? 'Show top ' + topTags
+                    : 'Show all ' + statistics.tags.length + ' tags'
+                }}
+              </button>
+            }
+            @if (statistics.tags.length === 0) {
+              <p class="has-text-grey">No tagged viewings.</p>
+            }
+          </div>
+        </details>
       </div>
-    </div>
-
-    <h2 class="title is-5">Ratings</h2>
-    <div class="box" data-test="ratings">
-      @for (rating of statistics.ratings; track rating.rating) {
-        <div class="mb-3">
-          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-            <span>{{ formatRating(rating.rating) }}</span>
-            <span>{{ rating.viewings }}</span>
-          </div>
-          <progress
-            class="progress is-small is-warning"
-            [value]="rating.viewings"
-            [max]="mostPerRating()"
-          >
-            {{ rating.viewings }}
-          </progress>
-        </div>
-      }
-      @if (statistics.totals.ratedViewings === 0) {
-        <p class="has-text-grey">You have not rated a viewing yet.</p>
-      }
-    </div>
-
-    <h2 class="title is-5">Genres</h2>
-    <div class="box" data-test="genres">
-      @for (genre of statistics.genres; track genre.name) {
-        <div class="mb-3">
-          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-            <span>{{ genre.name }}</span>
-            <span>{{ genre.viewings }} · {{ stars(genre.averageRating) }}</span>
-          </div>
-          <progress
-            class="progress is-small is-info"
-            [value]="genre.viewings"
-            [max]="mostPerGenre()"
-          >
-            {{ genre.viewings }}
-          </progress>
-        </div>
-      }
-      @if (statistics.viewingsWithoutGenre) {
-        <p class="has-text-grey" data-test="without-genre">
-          <a routerLink="/diary" [queryParams]="{ missing: 'genre' }">
-            {{ statistics.viewingsWithoutGenre }} viewings of movies without a genre</a
-          >.
-        </p>
-      }
-      @if (statistics.genres.length === 0 && !statistics.viewingsWithoutGenre) {
-        <p class="has-text-grey">Nothing to show yet.</p>
-      }
-    </div>
-
-    <h2 class="title is-5">Decades</h2>
-    <div class="box" data-test="decades">
-      @for (decade of statistics.decades; track decade.decade) {
-        <div class="mb-3">
-          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-            <span>{{ decade.decade }}s</span>
-            <span>{{ decade.viewings }}</span>
-          </div>
-          <progress
-            class="progress is-small is-primary"
-            [value]="decade.viewings"
-            [max]="mostPerDecade()"
-          >
-            {{ decade.viewings }}
-          </progress>
-        </div>
-      }
-      @if (statistics.viewingsWithoutReleaseDate) {
-        <p class="has-text-grey" data-test="without-release-date">
-          <a routerLink="/diary" [queryParams]="{ missing: 'releaseDate' }">
-            {{ statistics.viewingsWithoutReleaseDate }} viewings of movies that do not say when they
-            came out</a
-          >.
-        </p>
-      }
-      @if (statistics.decades.length === 0 && !statistics.viewingsWithoutReleaseDate) {
-        <p class="has-text-grey">Nothing to show yet.</p>
-      }
-    </div>
-
-    <h2 class="title is-5">Runtimes</h2>
-    <div class="box" data-test="runtimes">
-      @for (band of statistics.runtimes; track band.fromMinutes) {
-        <div class="mb-3">
-          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-            <span>{{ runtimeLabel(band) }}</span>
-            <span>{{ band.viewings }}</span>
-          </div>
-          <progress
-            class="progress is-small is-danger"
-            [value]="band.viewings"
-            [max]="mostPerRuntime()"
-          >
-            {{ band.viewings }}
-          </progress>
-        </div>
-      }
-      @if (statistics.totals.viewingsWithKnownRuntime < statistics.totals.viewings) {
-        <p class="has-text-grey" data-test="without-runtime">
-          Over {{ statistics.totals.viewingsWithKnownRuntime }} of
-          {{ statistics.totals.viewings }} viewings;
-          <a routerLink="/diary" [queryParams]="{ missing: 'runtime' }"
-            >the others do not say how long they are</a
-          >.
-        </p>
-      }
-    </div>
-
-    <h2 class="title is-5">Tags</h2>
-    <div class="box" data-test="tags">
-      @for (tag of shownTags(); track tag.tag) {
-        <div class="mb-3">
-          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-            <span>{{ tag.tag }}</span>
-            <span>{{ tag.viewings }} · {{ stars(tag.averageRating) }}</span>
-          </div>
-          <progress
-            class="progress is-small is-success"
-            [value]="tag.viewings"
-            [max]="mostPerTag()"
-          >
-            {{ tag.viewings }}
-          </progress>
-        </div>
-      }
-      @if (statistics.tags.length > topTags) {
-        <button
-          type="button"
-          class="button is-small"
-          [attr.aria-expanded]="showAllTags()"
-          (click)="showAllTags.set(!showAllTags())"
-        >
-          {{
-            showAllTags() ? 'Show top ' + topTags : 'Show all ' + statistics.tags.length + ' tags'
-          }}
-        </button>
-      }
-      @if (statistics.tags.length === 0) {
-        <p class="has-text-grey">You have not tagged a viewing yet.</p>
-      }
-    </div>
+    }
   }
 }

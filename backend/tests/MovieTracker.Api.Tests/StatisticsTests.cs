@@ -7,7 +7,8 @@ namespace MovieTracker.Api.Tests;
 
 public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
 {
-    private Task<StatisticsResponse> GetAsync() => GetAsync<StatisticsResponse>("/api/statistics");
+    private Task<StatisticsResponse> GetAsync(string query = "") =>
+        GetAsync<StatisticsResponse>("/api/statistics" + query);
 
     private Task<HttpResponseMessage> LogAsync(
         Guid movieId, string watchedOn, int? rating = null, bool isRewatch = false, bool liked = false,
@@ -100,8 +101,8 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
         Assert.Equal([0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0], months.Select(month => month.Viewings));
     }
 
-    private Task<List<MonthlyViewingsResponse>> GetMonthsAsync(string query) =>
-        GetAsync<List<MonthlyViewingsResponse>>("/api/statistics/viewings-per-month" + query);
+    private async Task<IReadOnlyList<MonthlyViewingsResponse>> GetMonthsAsync(string query) =>
+        (await GetAsync(query)).ViewingsPerMonth;
 
     [Fact]
     public async Task The_viewings_per_month_can_be_those_of_a_year_or_of_all_time()
@@ -122,9 +123,6 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
         // March of 2024 and of 2025.
         Assert.Equal(new MonthlyViewingsResponse(null, 3, 2), allTime[2]);
         Assert.Equal(3, allTime.Sum(month => month.Viewings));
-
-        // Without a filter they are those of the statistics.
-        Assert.Equal((await GetAsync()).ViewingsPerMonth, await GetMonthsAsync(""));
     }
 
     [Fact]
@@ -139,14 +137,35 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
         Assert.Equal(1, (await GetMonthsAsync("?tag=Cinema&tag=date%20night&tagMatch=all"))[9].Viewings);
     }
 
+    [Fact]
+    public async Task The_filters_apply_to_everything_but_the_totals_and_all_tags()
+    {
+        var alien = await CreateMovieAsync("Alien", releaseDate: "1979-05-25", runtimeMinutes: 117);
+        var heat = await CreateMovieAsync("Heat", releaseDate: "1995-12-15");
+        await LogAsync(alien.Id, "2025-03-01", rating: 9, tags: ["cinema"]);
+        await LogAsync(heat.Id, "2025-04-01", rating: 4, tags: ["home"]);
+        await LogAsync(heat.Id, "2026-11-01", rating: 8, tags: ["cinema"]);
+
+        var statistics = await GetAsync("?period=2025&tag=cinema");
+
+        Assert.Equal(3, statistics.Totals.Viewings);
+        Assert.Equal(["cinema", "home"], statistics.AllTags);
+        Assert.Equal(1, statistics.ViewingsPerMonth.Sum(month => month.Viewings));
+        Assert.Equal(9, Assert.Single(statistics.Ratings, rating => rating.Viewings > 0).Rating);
+        Assert.Equal(1970, Assert.Single(statistics.Decades).Decade);
+        Assert.Equal(1, statistics.Runtimes.Sum(band => band.Viewings));
+        Assert.Equal(0, statistics.ViewingsWithoutRuntime);
+        Assert.Equal(1, Assert.Single(statistics.Tags).Viewings);
+    }
+
     [Theory]
     [InlineData("?period=forever")]
     [InlineData("?period=0000")]
     [InlineData("?period=20255")]
     [InlineData("?tagMatch=some")]
-    public async Task An_unknown_filter_of_the_viewings_per_month_is_refused(string query)
+    public async Task An_unknown_filter_is_refused(string query)
     {
-        var response = await Client.GetAsync("/api/statistics/viewings-per-month" + query, Ct);
+        var response = await Client.GetAsync("/api/statistics" + query, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

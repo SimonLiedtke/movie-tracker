@@ -36,6 +36,8 @@ const statistics = (changes: Partial<StatisticsData> = {}): StatisticsData => ({
     lastViewingOn: '2026-11-12',
     ...changes.totals,
   },
+  allTags: ['cinema', 'home'],
+  thisYear: 2026,
   viewingsPerMonth: months(1, 0, 3, 2, 0, 0, 1, 1, 0, 2, 2, 0),
   ratings: ratings({ 7: 6, 8: 4, 10: 2 }),
   genres: [
@@ -55,6 +57,7 @@ const statistics = (changes: Partial<StatisticsData> = {}): StatisticsData => ({
     { fromMinutes: 120, toMinutes: 150, viewings: 0 },
     { fromMinutes: 150, toMinutes: null, viewings: 1 },
   ],
+  viewingsWithoutRuntime: 0,
   tags: [{ tag: 'cinema', viewings: 4, averageRating: 9 }],
   ...changes,
 });
@@ -153,15 +156,18 @@ describe('Statistics', () => {
         '[aria-labelledby="tag-filter-label"] button, [aria-labelledby="tag-match-label"] button',
       )
       .find((button) => button.text() === label)!;
-  const MONTHS_URL = '/api/statistics/viewings-per-month';
-
   async function answerMonths(query: string, ...viewings: number[]) {
     await flushPromises();
-    backend.expectOne(MONTHS_URL + query).flush(months(...viewings));
+    backend.expectOne('/api/statistics' + query).flush(
+      statistics({
+        allTags: ['cinema', 'horror'],
+        viewingsPerMonth: months(...viewings),
+      }),
+    );
     await flushPromises();
   }
 
-  it('shows the viewings per month of a year or of all time', async () => {
+  it('shows the statistics of a year or of all time', async () => {
     const { page, router } = await open();
     const totals = { ...statistics().totals, firstViewingOn: '2024-05-01' };
     backend.expectOne('/api/statistics').flush(statistics({ totals }));
@@ -182,24 +188,25 @@ describe('Statistics', () => {
 
     await period(page).setValue('allTime');
     await flushPromises();
-    backend.expectOne(MONTHS_URL + '?period=allTime').flush(monthsOf(null, 5));
+    backend
+      .expectOne('/api/statistics?period=allTime')
+      .flush(statistics({ totals, viewingsPerMonth: monthsOf(null, 5) }));
     await flushPromises();
     expect(bars(page, 'months')).toEqual([{ value: '5', max: '5' }]);
     // The month of all years, so it says none.
     expect(find(page, 'months').find('span').text()).toBe('January');
 
-    // The statistics have the months of this year already, so nothing is requested.
     await period(page).setValue('');
-    await flushPromises();
+    await answerMonths('', 1, 2);
     expect(router.currentRoute.value.fullPath).toBe('/statistics');
-    expect(bars(page, 'months').length).toBe(12);
+    expect(bars(page, 'months').length).toBe(2);
   });
 
-  it('counts the viewings per month with any or all of several tags', async () => {
+  it('counts the viewings with any or all of several tags', async () => {
     const { page, router } = await open();
     backend.expectOne('/api/statistics').flush(
       statistics({
-        tags: ['cinema', 'horror'].map((tag) => ({ tag, viewings: 2, averageRating: null })),
+        allTags: ['cinema', 'horror'],
       }),
     );
     await flushPromises();
@@ -216,13 +223,12 @@ describe('Statistics', () => {
     expect(router.currentRoute.value.fullPath).toBe(
       '/statistics?tag=cinema&tag=horror&tagMatch=all',
     );
-    // The filters are those of this chart only.
+    // The totals are those of the whole diary.
     expect(find(page, 'viewings').text()).toBe('12');
   });
 
-  it('takes the filters of the viewings per month from the URL', async () => {
+  it('takes the filters from the URL', async () => {
     const { page } = await open('/statistics?period=2019&tag=cinema');
-    backend.expectOne('/api/statistics').flush(statistics());
     await answerMonths('?period=2019&tag=cinema', 7);
 
     expect(period(page).element.value).toBe('2019');
@@ -235,11 +241,11 @@ describe('Statistics', () => {
     const page = await openWith(statistics({ totals }));
     await period(page).setValue('2025');
     await flushPromises();
-    const outdated = backend.expectOne(MONTHS_URL + '?period=2025');
+    const outdated = backend.expectOne('/api/statistics?period=2025');
     await period(page).setValue('allTime');
     await answerMonths('?period=allTime', 5);
 
-    outdated.flush(months(1, 1));
+    outdated.flush(statistics({ viewingsPerMonth: months(1, 1) }));
     await flushPromises();
 
     expect(bars(page, 'months')).toEqual([{ value: '5', max: '5' }]);
@@ -254,19 +260,95 @@ describe('Statistics', () => {
     expect(bars(page, 'months').length).toBe(12);
   });
 
-  it('reports that the filtered months cannot be loaded, and keeps the rest', async () => {
+  it('applies the filters to every view, but not to the totals', async () => {
+    const page = await openWith(statistics());
+
+    await tagButton(page, 'home').trigger('click');
+    await flushPromises();
+    backend.expectOne('/api/statistics?tag=home').flush(
+      statistics({
+        ratings: ratings(),
+        genres: [],
+        viewingsWithoutGenre: 2,
+        decades: [],
+        runtimes: [{ fromMinutes: 0, toMinutes: 90, viewings: 1 }],
+        viewingsWithoutRuntime: 1,
+        tags: [{ tag: 'home', viewings: 2, averageRating: null }],
+      }),
+    );
+    await flushPromises();
+
+    expect(find(page, 'viewings').text()).toBe('12');
+    expect(find(page, 'ratings').text()).toContain('No rated viewings.');
+    expect(bars(page, 'genres')).toEqual([]);
+    expect(find(page, 'decades').text()).toContain('Nothing to show.');
+    expect(find(page, 'without-runtime').text().replace(/\s+/g, ' ')).toContain('Over 1 of 2');
+    expect(find(page, 'tags').text()).toContain('home');
+    // The other tags can still be selected, although nothing that is shown has them.
+    expect(tagButton(page, 'cinema').exists()).toBe(true);
+    // The links list what is left out of what is shown.
+    expect(find(page, 'without-genre').get('a').attributes('href')).toBe(
+      '/diary?missing=genre&from=2026-01-01&to=2026-12-31&tag=home',
+    );
+  });
+
+  it('links to the diary without a period for all time', async () => {
+    const { page } = await open('/statistics?period=allTime');
+    backend
+      .expectOne('/api/statistics?period=allTime')
+      .flush(statistics({ viewingsPerMonth: monthsOf(null, 5), viewingsWithoutGenre: 1 }));
+    await flushPromises();
+
+    expect(find(page, 'without-genre').get('a').attributes('href')).toBe('/diary?missing=genre');
+  });
+
+  it('keeps the totals and the filters when the filtered statistics cannot be loaded', async () => {
     const page = await openWith(statistics());
 
     await tagButton(page, 'cinema').trigger('click');
     await flushPromises();
     backend
-      .expectOne(MONTHS_URL + '?tag=cinema')
+      .expectOne('/api/statistics?tag=cinema')
       .flush({ title: 'Server error' }, { status: 500, statusText: 'Server Error' });
     await flushPromises();
 
     expect(page.find('.notification.is-danger').exists()).toBe(true);
-    expect(bars(page, 'months')).toEqual([]);
-    expect(bars(page, 'ratings').length).toBe(10);
+    expect(find(page, 'viewings').text()).toBe('12');
+    // These would be the ones of the previous filters.
+    expect(page.find('[data-test="views"]').exists()).toBe(false);
+
+    await tagButton(page, 'cinema').trigger('click');
+    await answerMonths('', 1);
+    expect(page.find('.notification.is-danger').exists()).toBe(false);
+    expect(page.find('[data-test="views"]').exists()).toBe(true);
+  });
+
+  it('has the filters above the views, each of which can be collapsed', async () => {
+    const page = await openWith(statistics());
+
+    const views = page.findAll('details');
+    expect(views.map((view) => view.get('summary').text())).toEqual([
+      'Viewings per month',
+      'Ratings',
+      'Genres',
+      'Decades',
+      'Runtimes',
+      'Tags',
+    ]);
+    expect(views.every((view) => view.element.open)).toBe(true);
+    const position = find(page, 'filters').element.compareDocumentPosition(views[0].element);
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps a view collapsed when the filters change', async () => {
+    const page = await openWith(statistics());
+    const ratings = () => find(page, 'ratings').element.closest('details')!;
+
+    ratings().open = false;
+    await tagButton(page, 'cinema').trigger('click');
+    await answerMonths('?tag=cinema', 1);
+
+    expect(ratings().open).toBe(false);
   });
 
   it('shows genres and tags with their own average rating', async () => {
@@ -334,7 +416,7 @@ describe('Statistics', () => {
     const page = await openWith(
       statistics({
         viewingsWithoutReleaseDate: 2,
-        totals: { ...statistics().totals, viewingsWithKnownRuntime: 8 },
+        viewingsWithoutRuntime: 4,
       }),
     );
 
@@ -358,16 +440,18 @@ describe('Statistics', () => {
       statistics({
         viewingsWithoutGenre: 3,
         viewingsWithoutReleaseDate: 2,
-        totals: { ...statistics().totals, viewingsWithKnownRuntime: 8 },
+        viewingsWithoutRuntime: 4,
       }),
     );
 
-    expect(find(page, 'without-genre').get('a').attributes('href')).toBe('/diary?missing=genre');
+    expect(find(page, 'without-genre').get('a').attributes('href')).toBe(
+      '/diary?missing=genre&from=2026-01-01&to=2026-12-31',
+    );
     expect(find(page, 'without-release-date').get('a').attributes('href')).toBe(
-      '/diary?missing=releaseDate',
+      '/diary?missing=releaseDate&from=2026-01-01&to=2026-12-31',
     );
     expect(find(page, 'without-runtime').get('a').attributes('href')).toBe(
-      '/diary?missing=runtime',
+      '/diary?missing=runtime&from=2026-01-01&to=2026-12-31',
     );
   });
 

@@ -4,9 +4,13 @@ namespace MovieTracker.Application.Statistics;
 
 /// <summary>
 /// What a user's diary adds up to. Every number is about their own viewings only, and a user who has logged
-/// nothing yet gets zeros and empty lists rather than nothing at all.
+/// nothing yet gets zeros and empty lists rather than nothing at all. The <paramref name="Totals"/> and
+/// <paramref name="AllTags"/> are those of the whole diary, everything else only counts the viewings that match the
+/// <see cref="StatisticsFilter"/>.
 /// </summary>
-/// <param name="ViewingsPerMonth">The twelve months of this year, January first, including the ones without a viewing.</param>
+/// <param name="AllTags">Every tag of the diary, most used first: what the viewings can be filtered by.</param>
+/// <param name="ThisYear">The year that is now, which is the one <see cref="StatisticsPeriod.ThisYear"/> stands for.</param>
+/// <param name="ViewingsPerMonth">The twelve months of the period, January first, including the ones without a viewing.</param>
 /// <param name="Ratings">How often each rating was given, every rating from half a star to five, lowest first.</param>
 /// <param name="Genres">The genres of the watched movies, most watched first.</param>
 /// <param name="ViewingsWithoutGenre">
@@ -22,11 +26,16 @@ namespace MovieTracker.Application.Statistics;
 /// </param>
 /// <param name="Runtimes">
 /// How long the watched movies are, in fixed bands, shortest first. Only the viewings of movies that say how long
-/// they are, which <see cref="ViewingTotals.ViewingsWithKnownRuntime"/> counts.
+/// they are.
 /// </param>
-/// <param name="Tags">All tags of the viewings, most used first.</param>
+/// <param name="ViewingsWithoutRuntime">
+/// Viewings of movies that do not say how long they are, which <paramref name="Runtimes"/> cannot account for.
+/// </param>
+/// <param name="Tags">The tags of the matching viewings, most used first.</param>
 public sealed record StatisticsView(
     ViewingTotals Totals,
+    IReadOnlyList<string> AllTags,
+    int ThisYear,
     IReadOnlyList<MonthlyViewings> ViewingsPerMonth,
     IReadOnlyList<RatingCount> Ratings,
     IReadOnlyList<GenreStatistics> Genres,
@@ -34,11 +43,11 @@ public sealed record StatisticsView(
     IReadOnlyList<DecadeViewings> Decades,
     int ViewingsWithoutReleaseDate,
     IReadOnlyList<RuntimeViewings> Runtimes,
+    int ViewingsWithoutRuntime,
     IReadOnlyList<TagStatistics> Tags);
 
 /// <summary>
-/// The whole diary in numbers, over its whole time, not only the months of
-/// <see cref="StatisticsView.ViewingsPerMonth"/>.
+/// The whole diary in numbers, over its whole time, whatever the <see cref="StatisticsFilter"/> is.
 /// </summary>
 /// <param name="Viewings">Logged viewings, rewatches included.</param>
 /// <param name="Movies">Distinct movies among them, so a movie watched three times counts once.</param>
@@ -84,28 +93,28 @@ public sealed record ViewingTotals(
 /// <param name="Month">From 1 (January) to 12 (December).</param>
 public sealed record MonthlyViewings(int? Year, int Month, int Viewings);
 
-/// <summary>The time the viewings per month are counted in. Whichever it is, there are twelve months.</summary>
-public abstract record MonthsPeriod
+/// <summary>The time the viewings are counted in. Whichever it is, the viewings per month have twelve months.</summary>
+public abstract record StatisticsPeriod
 {
-    private MonthsPeriod()
+    private StatisticsPeriod()
     {
     }
 
     /// <summary>The current year.</summary>
-    public sealed record ThisYear : MonthsPeriod;
+    public sealed record ThisYear : StatisticsPeriod;
 
     /// <summary>The whole diary: each month is the sum of that month in all years.</summary>
-    public sealed record AllTime : MonthsPeriod;
+    public sealed record AllTime : StatisticsPeriod;
 
-    public sealed record CalendarYear(int Year) : MonthsPeriod;
+    public sealed record CalendarYear(int Year) : StatisticsPeriod;
 }
 
 /// <param name="Tags">
 /// Only viewings with these tags (see <paramref name="TagMatch"/>), in their normalized form
 /// (<see cref="Domain.Tags.TagList"/>). Empty: no restriction.
 /// </param>
-public sealed record MonthlyViewingsFilter(
-    MonthsPeriod Period, IReadOnlyList<string> Tags, TagMatch TagMatch = TagMatch.Any);
+public sealed record StatisticsFilter(
+    StatisticsPeriod Period, IReadOnlyList<string> Tags, TagMatch TagMatch = TagMatch.Any);
 
 public sealed record RatingCount(Rating Rating, int Viewings);
 

@@ -273,7 +273,7 @@ export interface ImportJob {
   error: string | null;
 }
 
-/** The whole diary in numbers, over its whole time, not only the months of the chart. */
+/** The whole diary in numbers, over its whole time, whatever the filters are. */
 export interface ViewingTotals {
   /** Logged viewings, rewatches included. */
   viewings: number;
@@ -306,12 +306,12 @@ export interface MonthlyViewings {
   viewings: number;
 }
 
-/** This year, a year ("2025"), or each month added up over all years. */
-export type MonthsPeriod = 'thisYear' | 'allTime' | `${number}`;
+/** This year, a year ("2025"), or the whole diary. */
+export type StatisticsPeriod = 'thisYear' | 'allTime' | `${number}`;
 
-export interface MonthlyViewingsQuery {
+export interface StatisticsQuery {
   /** Default: `thisYear`. */
-  period?: MonthsPeriod;
+  period?: StatisticsPeriod;
   /** Only viewings with these tags (case does not matter), see `tagMatch`. */
   tag?: string[];
   /** How the tags are combined. Default: `any`. */
@@ -353,10 +353,17 @@ export interface RuntimeViewings {
   viewings: number;
 }
 
-/** What the user's diary adds up to. */
+/**
+ * What the user's diary adds up to. The totals and all tags are those of the whole diary, everything
+ * else those of the viewings that match the filters.
+ */
 export interface Statistics {
   totals: ViewingTotals;
-  /** The twelve months of this year, January first, including the ones without a viewing. */
+  /** Every tag of the diary, most used first: what the viewings can be filtered by. */
+  allTags: string[];
+  /** The year that the period `thisYear` stands for. */
+  thisYear: number;
+  /** The twelve months of the period, January first, including the ones without a viewing. */
   viewingsPerMonth: MonthlyViewings[];
   /** How often each rating was given, from half a star to five, lowest first. */
   ratings: RatingCount[];
@@ -370,6 +377,8 @@ export interface Statistics {
   viewingsWithoutReleaseDate: number;
   /** How long the watched movies are, in fixed bands, shortest first. Only those with a known runtime. */
   runtimes: RuntimeViewings[];
-  /** All tags of the viewings, most used first. */
+  /** Viewings of movies that do not say how long they are, which `runtimes` cannot account for. */
+  viewingsWithoutRuntime: number;
+  /** The tags of the viewings, most used first. */
   tags: TagStatistics[];
 }

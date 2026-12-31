@@ -45,8 +45,12 @@ public sealed class StatisticsServiceTests
     private Task<StatisticsView> GetAsync(params ViewingFact[] viewings)
     {
         _viewings.Add(Alice, viewings);
-        return _service.GetAsync(Alice, Ct);
+        return FilterAsync(new StatisticsPeriod.AllTime());
     }
+
+    private Task<StatisticsView> FilterAsync(
+        StatisticsPeriod period, string[]? tags = null, TagMatch tagMatch = TagMatch.Any) =>
+        _service.GetAsync(Alice, new StatisticsFilter(period, tags ?? [], tagMatch), Ct);
 
     [Fact]
     public async Task An_empty_diary_is_all_zeros_and_still_has_every_bar()
@@ -133,11 +137,14 @@ public sealed class StatisticsServiceTests
     [Fact]
     public async Task The_months_are_those_of_this_year_in_order_with_their_gaps()
     {
-        var statistics = await GetAsync(
+        _viewings.Add(
+            Alice,
             Viewing(watchedOn: Today),
             Viewing(watchedOn: new DateOnly(2026, 11, 1)),
             Viewing(watchedOn: new DateOnly(2026, 9, 30)),
             Viewing(watchedOn: new DateOnly(2025, 12, 31)));
+
+        var statistics = await FilterAsync(new StatisticsPeriod.ThisYear());
 
         Assert.Equal(Enumerable.Range(1, 12), statistics.ViewingsPerMonth.Select(month => month.Month));
         Assert.All(statistics.ViewingsPerMonth, month => Assert.Equal(2026, month.Year));
@@ -146,9 +153,9 @@ public sealed class StatisticsServiceTests
             [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0], statistics.ViewingsPerMonth.Select(month => month.Viewings));
     }
 
-    private Task<IReadOnlyList<MonthlyViewings>> GetMonthsAsync(
-        MonthsPeriod period, string[]? tags = null, TagMatch tagMatch = TagMatch.Any) =>
-        _service.GetViewingsPerMonthAsync(Alice, new MonthlyViewingsFilter(period, tags ?? [], tagMatch), Ct);
+    private async Task<IReadOnlyList<MonthlyViewings>> GetMonthsAsync(
+        StatisticsPeriod period, string[]? tags = null, TagMatch tagMatch = TagMatch.Any) =>
+        (await FilterAsync(period, tags, tagMatch)).ViewingsPerMonth;
 
     [Fact]
     public async Task A_past_year_has_its_twelve_months_and_only_its_own_viewings()
@@ -160,7 +167,7 @@ public sealed class StatisticsServiceTests
             Viewing(watchedOn: new DateOnly(2025, 12, 31)),
             Viewing(watchedOn: new DateOnly(2026, 1, 1)));
 
-        var months = await GetMonthsAsync(new MonthsPeriod.CalendarYear(2025));
+        var months = await GetMonthsAsync(new StatisticsPeriod.CalendarYear(2025));
 
         Assert.Equal(Enumerable.Range(1, 12), months.Select(month => month.Month));
         Assert.All(months, month => Assert.Equal(2025, month.Year));
@@ -172,7 +179,7 @@ public sealed class StatisticsServiceTests
     [InlineData(2027)]
     public async Task A_year_that_is_not_over_has_its_twelve_months_too(int year)
     {
-        var months = await GetMonthsAsync(new MonthsPeriod.CalendarYear(year));
+        var months = await GetMonthsAsync(new StatisticsPeriod.CalendarYear(year));
 
         Assert.Equal(Enumerable.Range(1, 12).Select(month => new MonthlyViewings(year, month, 0)), months);
     }
@@ -187,14 +194,14 @@ public sealed class StatisticsServiceTests
             Viewing(watchedOn: new DateOnly(2026, 1, 1), tags: ["cinema"]));
         _viewings.Add(Bob, Viewing(watchedOn: new DateOnly(2010, 1, 1)));
 
-        var months = await GetMonthsAsync(new MonthsPeriod.AllTime());
+        var months = await GetMonthsAsync(new StatisticsPeriod.AllTime());
         Assert.Equal(Enumerable.Range(1, 12), months.Select(month => month.Month));
         // They are of no single year.
         Assert.All(months, month => Assert.Null(month.Year));
         Assert.Equal([2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], months.Select(month => month.Viewings));
 
         // The tags decide what is counted, not which months there are.
-        var tagged = await GetMonthsAsync(new MonthsPeriod.AllTime(), ["cinema"]);
+        var tagged = await GetMonthsAsync(new StatisticsPeriod.AllTime(), ["cinema"]);
         Assert.Equal([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], tagged.Select(month => month.Viewings));
     }
 
@@ -202,7 +209,7 @@ public sealed class StatisticsServiceTests
     public async Task All_time_of_an_empty_diary_has_twelve_months_too() =>
         Assert.Equal(
             Enumerable.Range(1, 12).Select(month => new MonthlyViewings(null, month, 0)),
-            await GetMonthsAsync(new MonthsPeriod.AllTime()));
+            await GetMonthsAsync(new StatisticsPeriod.AllTime()));
 
     [Fact]
     public async Task Several_tags_count_the_viewings_with_any_or_all_of_them_once()
@@ -213,7 +220,7 @@ public sealed class StatisticsServiceTests
             Viewing(tags: ["cinema"]),
             Viewing(tags: ["home"]),
             Viewing());
-        var period = new MonthsPeriod.ThisYear();
+        var period = new StatisticsPeriod.ThisYear();
 
         Assert.Equal(4, (await GetMonthsAsync(period))[10].Viewings);
         Assert.Equal(2, (await GetMonthsAsync(period, ["cinema", "date night"]))[10].Viewings);
@@ -222,9 +229,42 @@ public sealed class StatisticsServiceTests
     }
 
     [Fact]
-    public async Task A_viewing_older_than_the_chart_still_counts_in_the_totals()
+    public async Task The_period_and_the_tags_apply_to_everything_but_the_totals_and_all_tags()
     {
-        var statistics = await GetAsync(Viewing(watchedOn: new DateOnly(2019, 5, 4), rating: 10));
+        _viewings.Add(
+            Alice,
+            Viewing(
+                watchedOn: new DateOnly(2025, 3, 1), rating: 9, runtimeMinutes: 117, releaseYear: 1979,
+                genres: ["Horror"], tags: ["cinema"]),
+            Viewing(watchedOn: new DateOnly(2025, 4, 1), tags: ["cinema"]),
+            // Of the year, but not with the tag, and the other way round.
+            Viewing(
+                watchedOn: new DateOnly(2025, 5, 1), rating: 2, runtimeMinutes: 80, releaseYear: 1995,
+                genres: ["Comedy"], tags: ["home"]),
+            Viewing(watchedOn: new DateOnly(2026, 3, 1), rating: 4, releaseYear: 2020, tags: ["cinema"]));
+
+        var statistics = await FilterAsync(new StatisticsPeriod.CalendarYear(2025), ["cinema"]);
+
+        Assert.Equal(4, statistics.Totals.Viewings);
+        Assert.Equal(["cinema", "home"], statistics.AllTags);
+        Assert.Equal(2026, statistics.ThisYear);
+        Assert.Equal(2, statistics.ViewingsPerMonth.Sum(month => month.Viewings));
+        Assert.Equal(9, Assert.Single(statistics.Ratings, rating => rating.Viewings > 0).Rating.HalfStars);
+        Assert.Equal([new GenreStatistics("Horror", 1, 9m)], statistics.Genres);
+        Assert.Equal(1, statistics.ViewingsWithoutGenre);
+        Assert.Equal([new DecadeViewings(1970, 1)], statistics.Decades);
+        Assert.Equal(1, statistics.ViewingsWithoutReleaseDate);
+        Assert.Equal([0, 1, 0, 0], statistics.Runtimes.Select(band => band.Viewings));
+        Assert.Equal(1, statistics.ViewingsWithoutRuntime);
+        Assert.Equal([new TagStatistics("cinema", 2, 9m)], statistics.Tags);
+    }
+
+    [Fact]
+    public async Task A_viewing_outside_the_period_still_counts_in_the_totals()
+    {
+        _viewings.Add(Alice, Viewing(watchedOn: new DateOnly(2019, 5, 4), rating: 10));
+
+        var statistics = await FilterAsync(new StatisticsPeriod.ThisYear());
 
         Assert.All(statistics.ViewingsPerMonth, month => Assert.Equal(0, month.Viewings));
         Assert.Equal(1, statistics.Totals.Viewings);

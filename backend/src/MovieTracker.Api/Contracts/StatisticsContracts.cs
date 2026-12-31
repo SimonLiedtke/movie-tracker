@@ -1,6 +1,9 @@
 namespace MovieTracker.Api.Contracts;
 
-/// <param name="ViewingsPerMonth">The twelve months of this year, January first, including the ones without a viewing.</param>
+/// <summary>The totals and all tags are those of the whole diary, everything else those of the filtered viewings.</summary>
+/// <param name="AllTags">Every tag of the diary, most used first: what the viewings can be filtered by.</param>
+/// <param name="ThisYear">The year that the period <c>thisYear</c> stands for.</param>
+/// <param name="ViewingsPerMonth">The twelve months of the period, January first, including the ones without a viewing.</param>
 /// <param name="Ratings">How often each rating was given, from half a star to five, lowest first.</param>
 /// <param name="Genres">The genres of the watched movies, most watched first. A viewing counts for each genre of
 /// its movie, so these add up to more than the viewings.</param>
@@ -11,10 +14,14 @@ namespace MovieTracker.Api.Contracts;
 /// <param name="ViewingsWithoutReleaseDate">Viewings of movies that do not say when they came out, which
 /// <paramref name="Decades"/> cannot account for.</param>
 /// <param name="Runtimes">How long the watched movies are, in fixed bands, shortest first. Only the viewings of
-/// movies that say how long they are, which `viewingsWithKnownRuntime` counts.</param>
-/// <param name="Tags">All tags of the viewings, most used first.</param>
+/// movies that say how long they are.</param>
+/// <param name="ViewingsWithoutRuntime">Viewings of movies that do not say how long they are, which
+/// <paramref name="Runtimes"/> cannot account for.</param>
+/// <param name="Tags">The tags of the viewings, most used first.</param>
 public sealed record StatisticsResponse(
     ViewingTotalsResponse Totals,
+    IReadOnlyList<string> AllTags,
+    int ThisYear,
     IReadOnlyList<MonthlyViewingsResponse> ViewingsPerMonth,
     IReadOnlyList<RatingCountResponse> Ratings,
     IReadOnlyList<GenreStatisticsResponse> Genres,
@@ -22,9 +29,10 @@ public sealed record StatisticsResponse(
     IReadOnlyList<DecadeViewingsResponse> Decades,
     int ViewingsWithoutReleaseDate,
     IReadOnlyList<RuntimeViewingsResponse> Runtimes,
+    int ViewingsWithoutRuntime,
     IReadOnlyList<TagStatisticsResponse> Tags);
 
-/// <summary>The whole diary in numbers, over its whole time, not only the months of the chart.</summary>
+/// <summary>The whole diary in numbers, over its whole time, whatever the filters are.</summary>
 /// <param name="Viewings">Logged viewings, rewatches included.</param>
 /// <param name="Movies">Distinct movies among them: a movie watched three times counts once.</param>
 /// <param name="Rewatches">Viewings marked as a rewatch.</param>

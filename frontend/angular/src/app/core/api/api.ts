@@ -10,8 +10,6 @@ import {
   DiaryShare,
   Genre,
   ImportJob,
-  MonthlyViewings,
-  MonthlyViewingsQuery,
   Movie,
   MovieQuery,
   MovieRequest,
@@ -21,6 +19,7 @@ import {
   PagedResponse,
   SharedDiary,
   Statistics,
+  StatisticsQuery,
   WatchlistItem,
   WatchlistPage,
   WatchlistQuery,
@@ -249,16 +248,9 @@ export class ActivityLogApi {
 export class StatisticsApi {
   private readonly http = inject(HttpClient);
 
-  /** What the user's diary adds up to. */
-  get(): Observable<Statistics> {
-    return this.http.get<Statistics>(`${BASE}/statistics`);
-  }
-
-  /** The viewings per month of a period, oldest first, including the months without a viewing. */
-  viewingsPerMonth({ tagMatch, ...query }: MonthlyViewingsQuery = {}): Observable<
-    MonthlyViewings[]
-  > {
-    return this.http.get<MonthlyViewings[]>(`${BASE}/statistics/viewings-per-month`, {
+  /** What the user's diary adds up to, for the viewings that match the filters. */
+  get({ tagMatch, ...query }: StatisticsQuery = {}): Observable<Statistics> {
+    return this.http.get<Statistics>(`${BASE}/statistics`, {
       // The match mode means nothing without tags.
       params: toHttpParams({ ...query, tagMatch: query.tag?.length ? tagMatch : undefined }),
     });
