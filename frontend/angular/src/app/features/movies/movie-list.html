@@ -162,6 +162,14 @@
       </div>
     </div>
   </div>
+  <app-tag-filter
+    [tags]="knownTags()"
+    [selected]="query().tag ?? []"
+    (selectedChange)="onTags($event)"
+    items="movies"
+    [match]="query().tagMatch ?? 'any'"
+    (matchChange)="onTagMatch($event)"
+  />
 </div>
 
 <app-error-notification [error]="error()" (dismiss)="error.set(null)" />

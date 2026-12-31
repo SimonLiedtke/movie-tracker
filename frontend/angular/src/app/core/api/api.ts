@@ -45,9 +45,10 @@ export class MoviesApi {
   private readonly http = inject(HttpClient);
 
   /** The user's movies: added manually, logged or on the watchlist. */
-  list(query: MovieQuery = {}): Observable<PagedResponse<MovieSummary>> {
+  list({ tagMatch, ...query }: MovieQuery = {}): Observable<PagedResponse<MovieSummary>> {
     return this.http.get<PagedResponse<MovieSummary>>(`${BASE}/movies`, {
-      params: toHttpParams(query),
+      // The match mode means nothing without tags.
+      params: toHttpParams({ ...query, tagMatch: query.tag?.length ? tagMatch : undefined }),
     });
   }
 
