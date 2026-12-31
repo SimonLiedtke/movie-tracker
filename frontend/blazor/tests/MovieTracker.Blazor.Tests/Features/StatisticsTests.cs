@@ -208,6 +208,20 @@ public class StatisticsTests : AppTest
     }
 
     [Fact]
+    public async Task Has_the_filters_above_the_views_each_of_which_can_be_collapsed()
+    {
+        var app = await OpenAsync(Statistics());
+
+        var views = app.FindAll("main details");
+        Assert.Equal(
+            ["Viewings per month", "Ratings", "Genres", "Decades", "Runtimes", "Tags"],
+            views.Select(view => view.QuerySelector("summary")!.Text().Trim()));
+        Assert.All(views, view => Assert.True(view.HasAttribute("open")));
+        Assert.True(
+            Find(app, "filters").CompareDocumentPosition(views[0]).HasFlag(DocumentPositions.Following));
+    }
+
+    [Fact]
     public async Task Shows_genres_and_tags_with_their_own_average_rating()
     {
         var app = await OpenAsync(Statistics());
