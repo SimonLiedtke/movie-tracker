@@ -197,6 +197,8 @@ The filters combine, so `?missing=runtime&tag=cinema` is both. An unknown value 
 The my movies page (`/movies`, `GET /api/movies`) filters by title, genre, release year and rating, also all in the URL
 and combined.
 
+- **Release year**: `?yearFrom=` and `?yearTo=`, both inclusive; the same year in both is just that year. Movies
+  without a release date are left out as soon as either is set.
 - **Rating**: `?ratingFrom=` and `?ratingTo=` in half stars, both inclusive, like in the [diary](#diary-filters). What
   counts is the latest rating, the one the page shows for the movie. Unrated movies are left out as soon as either is
   set.
