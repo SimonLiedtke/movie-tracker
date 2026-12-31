@@ -11,6 +11,7 @@ import {
   movieFormProps,
   movieListProps,
   sharedDiaryProps,
+  statisticsProps,
   watchlistProps,
 } from './route-props';
 
@@ -95,6 +96,7 @@ export function createAppRouter(auth: Auth, history: RouterHistory): Router {
       name: 'statistics',
       meta: { title: 'Statistics · Movie Tracker' },
       component: () => import('./features/statistics/Statistics.vue'),
+      props: statisticsProps,
     },
     {
       path: '/activity',

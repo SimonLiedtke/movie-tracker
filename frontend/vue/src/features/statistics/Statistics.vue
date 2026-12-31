@@ -1,28 +1,108 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { RouterLink } from 'vue-router';
+import { computed, onMounted, onWatcherCleanup, ref, watch } from 'vue';
+import { RouterLink, useRouter } from 'vue-router';
 import { useApi } from '../../core/api/api';
 import { toApiError, type ApiError } from '../../core/api/api-error';
-import type { RuntimeViewings, Statistics } from '../../core/api/models';
+import type {
+  MonthlyViewings,
+  MonthlyViewingsQuery,
+  RuntimeViewings,
+  Statistics,
+  TagMatch,
+} from '../../core/api/models';
 import { formatDate, formatMonth } from '../../shared/dates';
 import ErrorNotification from '../../shared/ErrorNotification.vue';
+import { mergeQuery } from '../../shared/query';
 import { formatRating } from '../../shared/rating-format';
+import TagFilter from '../../shared/TagFilter.vue';
+import { filterTags } from '../../shared/tags';
+import { parsePeriod, yearOptions } from './month-filters';
 
 /** How many tags are shown at first: enough to see a habit, few enough to read. */
 const TOP_TAGS = 10;
 
+/** The filters of the viewings per month, from the route's query parameters. */
+const props = defineProps<{ period?: string; tag?: string[]; tagMatch?: string }>();
+
+const router = useRouter();
 const api = useApi();
 
 const statistics = ref<Statistics | null>(null);
 const loading = ref(true);
 const error = ref<ApiError | null>(null);
 
+/** The filters of the viewings per month; the rest of the page is about the whole diary. */
+const query = computed<MonthlyViewingsQuery>(() => ({
+  period: parsePeriod(props.period),
+  tag: filterTags(props.tag),
+  tagMatch: props.tagMatch === 'all' ? 'all' : undefined,
+}));
+const years = computed(() =>
+  statistics.value ? yearOptions(statistics.value, query.value.period) : [],
+);
+const tagNames = computed(() => (statistics.value?.tags ?? []).map((tag) => tag.tag));
+
+/** The answer for the filters; "unfiltered" without any, as the statistics have those months already. */
+const filteredMonths = ref<MonthlyViewings[] | 'unfiltered'>([]);
+const loadingMonths = ref(false);
+const months = computed(() =>
+  filteredMonths.value === 'unfiltered'
+    ? (statistics.value?.viewingsPerMonth ?? [])
+    : filteredMonths.value,
+);
+
+/** Loads the months of the filters. Runs as the watcher's callback, see below. */
+async function loadMonths(): Promise<void> {
+  // Runs when the next load starts (or the component goes away), so the answer to this
+  // request is ignored. Must be called before the first `await`.
+  let outdated = false;
+  onWatcherCleanup(() => (outdated = true));
+
+  if (!query.value.period && !query.value.tag) {
+    filteredMonths.value = 'unfiltered';
+    loadingMonths.value = false;
+    return;
+  }
+  loadingMonths.value = true;
+  let loaded: MonthlyViewings[] = [];
+  let failure: ApiError | null = null;
+  try {
+    loaded = await api.statistics.viewingsPerMonth(query.value);
+  } catch (caught) {
+    failure = toApiError(caught);
+  }
+  if (outdated) {
+    return;
+  }
+  if (failure) {
+    error.value = failure;
+  }
+  filteredMonths.value = loaded;
+  loadingMonths.value = false;
+}
+
+// What the request depends on: the match mode means nothing without tags.
+watch(
+  () => JSON.stringify({ ...query.value, tagMatch: query.value.tag && query.value.tagMatch }),
+  loadMonths,
+  { immediate: true },
+);
+
+function updateFilter(changes: Parameters<typeof mergeQuery>[1]): void {
+  router.push({ query: mergeQuery(router.currentRoute.value.query, changes) });
+}
+
+function onTagMatch(match: TagMatch): void {
+  // "any" is the default, so it needs no parameter.
+  updateFilter({ tagMatch: match === 'all' ? 'all' : undefined });
+}
+
 /** Bars are drawn against the busiest row, so the tallest one always fills its track. */
 const most = (rows: { viewings: number }[] | undefined): number =>
   // At least one, so that a diary without a viewing does not divide by zero.
   Math.max(1, ...(rows ?? []).map((row) => row.viewings));
 
-const mostPerMonth = computed(() => most(statistics.value?.viewingsPerMonth));
+const mostPerMonth = computed(() => most(months.value));
 const mostPerRating = computed(() => most(statistics.value?.ratings));
 const mostPerGenre = computed(() => most(statistics.value?.genres));
 const mostPerDecade = computed(() => most(statistics.value?.decades));
@@ -127,15 +207,43 @@ onMounted(async () => {
       </p>
 
       <h2 class="title is-5">Viewings per month</h2>
-      <div class="box" data-test="months">
-        <div v-for="month in statistics.viewingsPerMonth" :key="month.month" class="mb-3">
-          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-            <span>{{ formatMonth(month.month) }}</span>
-            <span>{{ month.viewings }}</span>
+      <div class="box">
+        <div class="field">
+          <label class="label" for="period">Period</label>
+          <div class="control">
+            <div class="select">
+              <select
+                id="period"
+                :value="query.period ?? ''"
+                @change="
+                  updateFilter({ period: ($event.target as HTMLSelectElement).value || undefined })
+                "
+              >
+                <option value="">This year</option>
+                <option value="allTime">All time</option>
+                <option v-for="year in years" :key="year" :value="year">{{ year }}</option>
+              </select>
+            </div>
           </div>
-          <progress class="progress is-small is-link" :value="month.viewings" :max="mostPerMonth">
-            {{ month.viewings }}
-          </progress>
+        </div>
+        <TagFilter
+          :tags="tagNames"
+          :selected="query.tag ?? []"
+          :match="query.tagMatch ?? 'any'"
+          items="viewings"
+          @change="(tag) => updateFilter({ tag })"
+          @match-change="onTagMatch"
+        />
+        <div data-test="months" :aria-busy="loadingMonths">
+          <div v-for="month in months" :key="month.month" class="mb-3">
+            <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+              <span>{{ formatMonth(month.month) }}</span>
+              <span>{{ month.viewings }}</span>
+            </div>
+            <progress class="progress is-small is-link" :value="month.viewings" :max="mostPerMonth">
+              {{ month.viewings }}
+            </progress>
+          </div>
         </div>
       </div>
 

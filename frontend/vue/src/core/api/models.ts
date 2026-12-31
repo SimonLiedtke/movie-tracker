@@ -304,6 +304,18 @@ export interface MonthlyViewings {
   viewings: number;
 }
 
+/** This year up to this month, everything since the first viewing, or a year ("2025"). */
+export type MonthsPeriod = 'thisYear' | 'allTime' | `${number}`;
+
+export interface MonthlyViewingsQuery {
+  /** Default: `thisYear`. */
+  period?: MonthsPeriod;
+  /** Only viewings with these tags (case does not matter), see `tagMatch`. */
+  tag?: string[];
+  /** How the tags are combined. Default: `any`. */
+  tagMatch?: TagMatch;
+}
+
 export interface RatingCount {
   /** In half stars: 1 is half a star, 10 is five stars. */
   rating: number;
@@ -342,7 +354,7 @@ export interface RuntimeViewings {
 /** What the user's diary adds up to. */
 export interface Statistics {
   totals: ViewingTotals;
-  /** The last twelve months, oldest first, including the ones without a viewing. */
+  /** The months of this year so far, oldest first, including the ones without a viewing. */
   viewingsPerMonth: MonthlyViewings[];
   /** How often each rating was given, from half a star to five, lowest first. */
   ratings: RatingCount[];
