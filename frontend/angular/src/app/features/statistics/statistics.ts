@@ -11,11 +11,11 @@ import {
   Statistics as StatisticsData,
   TagMatch,
 } from '../../core/api/models';
-import { formatDate, formatMonth } from '../../shared/dates';
+import { formatDate } from '../../shared/dates';
 import { ErrorNotification } from '../../shared/error-notification';
 import { formatRating } from '../../shared/rating';
 import { TagFilter, filterTags } from '../../shared/tags';
-import { parsePeriod, yearOptions } from './month-filters';
+import { monthLabel, parsePeriod, yearOptions } from './month-filters';
 
 /** How many tags are shown at first: enough to see a habit, few enough to read. */
 const TOP_TAGS = 10;
@@ -44,7 +44,7 @@ export class Statistics {
   private readonly router = inject(Router);
   private readonly statisticsApi = inject(StatisticsApi);
 
-  protected readonly formatMonth = formatMonth;
+  protected readonly monthLabel = monthLabel;
   protected readonly formatDate = formatDate;
   protected readonly formatRating = formatRating;
   protected readonly statistics = signal<StatisticsData | null>(null);

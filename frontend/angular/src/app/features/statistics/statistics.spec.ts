@@ -6,11 +6,9 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Statistics as StatisticsData } from '../../core/api/models';
 import { Statistics } from './statistics';
 
-const months = (...viewings: number[]): StatisticsData['viewingsPerMonth'] =>
-  viewings.map((count, index) => ({
-    month: `2026-${String(index + 1).padStart(2, '0')}-01`,
-    viewings: count,
-  }));
+const monthsOf = (year: number | null, ...viewings: number[]): StatisticsData['viewingsPerMonth'] =>
+  viewings.map((count, index) => ({ year, month: index + 1, viewings: count }));
+const months = (...viewings: number[]) => monthsOf(2026, ...viewings);
 
 /** Every rating from half a star to five, so the chart always has its ten bars. */
 const ratings = (given: Record<number, number> = {}): StatisticsData['ratings'] =>
@@ -180,8 +178,13 @@ describe('Statistics', () => {
 
     period().value = 'allTime';
     period().dispatchEvent(new Event('change'));
-    await answerMonths('?period=allTime', 5);
+    await harness.fixture.whenStable();
+    http.expectOne(MONTHS_URL + '?period=allTime').flush(monthsOf(null, 5));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
     expect(bars('months')).toEqual([{ value: '5', max: '5' }]);
+    // The month of all years, so it says none.
+    expect(find('months')!.querySelector('span')!.textContent).toBe('January');
 
     // The statistics have the months of this year already, so nothing is requested.
     period().value = '';
