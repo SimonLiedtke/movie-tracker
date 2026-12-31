@@ -248,6 +248,8 @@ describe('MovieList', () => {
 
   it('keeps what the user types while the movies are still loading', async () => {
     const { page } = await open();
+    // The search never starts, so that it cannot send its request during the next test.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await page.get('#search').setValue('he');
 
     moviesRequest('sort=title&page=1&pageSize=24').flush(paged([ALIEN]));
