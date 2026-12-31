@@ -166,6 +166,15 @@
                                     <span class="tag is-info is-light" title="On your watchlist">Watchlist</span>
                                 }
                             </div>
+                            @if (movie.Tags.Count > 0)
+                            {
+                                <div class="tags card-tags mt-2 mb-0">
+                                    @foreach (var tag in movie.Tags)
+                                    {
+                                        <span class="tag @(query.Tag?.Contains(tag) == true ? "is-info" : "is-light")" title="@tag">@tag</span>
+                                    }
+                                </div>
+                            }
                         </div>
                     </a>
                 </div>

@@ -17,8 +17,9 @@ public static class Samples
     public static MovieRef Ref(int number, string? title = null, string? posterUrl = null) =>
         new(Id(number), title ?? $"Movie {number}", new DateOnly(1980 + number, 5, 17), posterUrl);
 
-    public static MovieSummary Summary(int number, int? rating = null, int watchCount = 0, bool onWatchlist = false) =>
-        new(Id(number), $"Movie {number}", new DateOnly(1980 + number, 5, 17), null, [Action], rating, watchCount, onWatchlist);
+    public static MovieSummary Summary(
+        int number, int? rating = null, int watchCount = 0, bool onWatchlist = false, string[]? tags = null) =>
+        new(Id(number), $"Movie {number}", new DateOnly(1980 + number, 5, 17), null, [Action], rating, watchCount, onWatchlist, tags ?? []);
 
     public static Movie Movie(
         int number,

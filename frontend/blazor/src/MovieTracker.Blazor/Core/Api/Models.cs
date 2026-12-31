@@ -12,6 +12,7 @@ public sealed record Genre(int Id, string Name);
 public sealed record MovieRef(Guid Id, string Title, DateOnly? ReleaseDate, string? PosterUrl);
 
 /// <param name="LatestRating">Half stars: 1 = 0.5 stars, 10 = 5 stars.</param>
+/// <param name="Tags">Those of the diary entries for the movie and of its watchlist item, alphabetical.</param>
 public sealed record MovieSummary(
     Guid Id,
     string Title,
@@ -20,7 +21,8 @@ public sealed record MovieSummary(
     IReadOnlyList<Genre> Genres,
     int? LatestRating,
     int WatchCount,
-    bool OnWatchlist);
+    bool OnWatchlist,
+    IReadOnlyList<string> Tags);
 
 /// <param name="TmdbId">Set for movies from TMDB (shared, read-only). Null for movies the user added manually (private, editable).</param>
 /// <param name="LatestRating">Half stars: 1 = 0.5 stars, 10 = 5 stars.</param>

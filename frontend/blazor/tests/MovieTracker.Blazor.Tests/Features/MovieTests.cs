@@ -155,6 +155,20 @@ public class MovieListTests : AppTest
     }
 
     [Fact]
+    public async Task The_cards_show_the_tags_with_those_of_the_filter_highlighted()
+    {
+        Backend.Get("/api/movies", Samples.Page([Samples.Summary(1, tags: ["cinema", "date night"]), Samples.Summary(2)], pageSize: 24));
+
+        var app = await OpenAsync("/movies?tag=date%20night");
+
+        app.WaitForAssertion(() => Assert.Equal(2, app.FindAll(".card").Count));
+        var cards = app.FindAll(".card");
+        Assert.Equal(["cinema", "date night"], cards[0].QuerySelectorAll(".card-tags .tag").Select(tag => tag.TextContent));
+        Assert.Equal("date night", Assert.Single(cards[0].QuerySelectorAll(".card-tags .is-info")).TextContent);
+        Assert.Null(cards[1].QuerySelector(".card-tags"));
+    }
+
+    [Fact]
     public async Task The_tag_filter_offers_the_tags_that_could_be_loaded()
     {
         Backend.Problem(HttpMethod.Get, "/api/diary-entries/tags", HttpStatusCode.InternalServerError, "Down");
