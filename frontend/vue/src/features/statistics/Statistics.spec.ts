@@ -269,6 +269,34 @@ describe('Statistics', () => {
     expect(bars(page, 'ratings').length).toBe(10);
   });
 
+  it('has the filters above the views, each of which can be collapsed', async () => {
+    const page = await openWith(statistics());
+
+    const views = page.findAll('details');
+    expect(views.map((view) => view.get('summary').text())).toEqual([
+      'Viewings per month',
+      'Ratings',
+      'Genres',
+      'Decades',
+      'Runtimes',
+      'Tags',
+    ]);
+    expect(views.every((view) => view.element.open)).toBe(true);
+    const position = find(page, 'filters').element.compareDocumentPosition(views[0].element);
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps a view collapsed when the filters change', async () => {
+    const page = await openWith(statistics());
+    const ratings = () => find(page, 'ratings').element.closest('details')!;
+
+    ratings().open = false;
+    await tagButton(page, 'cinema').trigger('click');
+    await answerMonths('?tag=cinema', 1);
+
+    expect(ratings().open).toBe(false);
+  });
+
   it('shows genres and tags with their own average rating', async () => {
     const page = await openWith(statistics());
 

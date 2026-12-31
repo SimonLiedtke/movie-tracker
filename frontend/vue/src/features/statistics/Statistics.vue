@@ -206,8 +206,7 @@ onMounted(async () => {
         </template>
       </p>
 
-      <h2 class="title is-5">Viewings per month</h2>
-      <div class="box">
+      <div class="box" data-test="filters">
         <div class="field">
           <label class="label" for="period">Period</label>
           <div class="control">
@@ -234,140 +233,174 @@ onMounted(async () => {
           @change="(tag) => updateFilter({ tag })"
           @match-change="onTagMatch"
         />
-        <div data-test="months" :aria-busy="loadingMonths">
-          <div v-for="month in months" :key="month.month" class="mb-3">
-            <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-              <span>{{ monthLabel(month) }}</span>
-              <span>{{ month.viewings }}</span>
+      </div>
+
+      <details class="mb-5" open>
+        <summary class="is-clickable mb-3">
+          <h2 class="title is-5 is-inline">Viewings per month</h2>
+        </summary>
+        <div class="box">
+          <div data-test="months" :aria-busy="loadingMonths">
+            <div v-for="month in months" :key="month.month" class="mb-3">
+              <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                <span>{{ monthLabel(month) }}</span>
+                <span>{{ month.viewings }}</span>
+              </div>
+              <progress
+                class="progress is-small is-link"
+                :value="month.viewings"
+                :max="mostPerMonth"
+              >
+                {{ month.viewings }}
+              </progress>
             </div>
-            <progress class="progress is-small is-link" :value="month.viewings" :max="mostPerMonth">
-              {{ month.viewings }}
+          </div>
+        </div>
+      </details>
+
+      <details class="mb-5" open>
+        <summary class="is-clickable mb-3">
+          <h2 class="title is-5 is-inline">Ratings</h2>
+        </summary>
+        <div class="box" data-test="ratings">
+          <div v-for="rating in statistics.ratings" :key="rating.rating" class="mb-3">
+            <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+              <span>{{ formatRating(rating.rating) }}</span>
+              <span>{{ rating.viewings }}</span>
+            </div>
+            <progress
+              class="progress is-small is-warning"
+              :value="rating.viewings"
+              :max="mostPerRating"
+            >
+              {{ rating.viewings }}
             </progress>
           </div>
+          <p v-if="statistics.totals.ratedViewings === 0" class="has-text-grey">
+            You have not rated a viewing yet.
+          </p>
         </div>
-      </div>
+      </details>
 
-      <h2 class="title is-5">Ratings</h2>
-      <div class="box" data-test="ratings">
-        <div v-for="rating in statistics.ratings" :key="rating.rating" class="mb-3">
-          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-            <span>{{ formatRating(rating.rating) }}</span>
-            <span>{{ rating.viewings }}</span>
+      <details class="mb-5" open>
+        <summary class="is-clickable mb-3">
+          <h2 class="title is-5 is-inline">Genres</h2>
+        </summary>
+        <div class="box" data-test="genres">
+          <div v-for="genre in statistics.genres" :key="genre.name" class="mb-3">
+            <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+              <span>{{ genre.name }}</span>
+              <span>{{ genre.viewings }} · {{ stars(genre.averageRating) }}</span>
+            </div>
+            <progress class="progress is-small is-info" :value="genre.viewings" :max="mostPerGenre">
+              {{ genre.viewings }}
+            </progress>
           </div>
-          <progress
-            class="progress is-small is-warning"
-            :value="rating.viewings"
-            :max="mostPerRating"
+          <p v-if="statistics.viewingsWithoutGenre" class="has-text-grey" data-test="without-genre">
+            <RouterLink :to="{ path: '/diary', query: { missing: 'genre' } }"
+              >{{ statistics.viewingsWithoutGenre }} viewings of movies without a genre</RouterLink
+            >.
+          </p>
+          <p v-else-if="statistics.genres.length === 0" class="has-text-grey">
+            Nothing to show yet.
+          </p>
+        </div>
+      </details>
+
+      <details class="mb-5" open>
+        <summary class="is-clickable mb-3">
+          <h2 class="title is-5 is-inline">Decades</h2>
+        </summary>
+        <div class="box" data-test="decades">
+          <div v-for="decade in statistics.decades" :key="decade.decade" class="mb-3">
+            <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+              <span>{{ decade.decade }}s</span>
+              <span>{{ decade.viewings }}</span>
+            </div>
+            <progress
+              class="progress is-small is-primary"
+              :value="decade.viewings"
+              :max="mostPerDecade"
+            >
+              {{ decade.viewings }}
+            </progress>
+          </div>
+          <p
+            v-if="statistics.viewingsWithoutReleaseDate"
+            class="has-text-grey"
+            data-test="without-release-date"
           >
-            {{ rating.viewings }}
-          </progress>
+            <RouterLink :to="{ path: '/diary', query: { missing: 'releaseDate' } }"
+              >{{ statistics.viewingsWithoutReleaseDate }} viewings of movies that do not say when
+              they came out</RouterLink
+            >.
+          </p>
+          <p v-else-if="statistics.decades.length === 0" class="has-text-grey">
+            Nothing to show yet.
+          </p>
         </div>
-        <p v-if="statistics.totals.ratedViewings === 0" class="has-text-grey">
-          You have not rated a viewing yet.
-        </p>
-      </div>
+      </details>
 
-      <h2 class="title is-5">Genres</h2>
-      <div class="box" data-test="genres">
-        <div v-for="genre in statistics.genres" :key="genre.name" class="mb-3">
-          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-            <span>{{ genre.name }}</span>
-            <span>{{ genre.viewings }} · {{ stars(genre.averageRating) }}</span>
+      <details class="mb-5" open>
+        <summary class="is-clickable mb-3">
+          <h2 class="title is-5 is-inline">Runtimes</h2>
+        </summary>
+        <div class="box" data-test="runtimes">
+          <div v-for="band in statistics.runtimes" :key="band.fromMinutes" class="mb-3">
+            <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+              <span>{{ runtimeLabel(band) }}</span>
+              <span>{{ band.viewings }}</span>
+            </div>
+            <progress
+              class="progress is-small is-danger"
+              :value="band.viewings"
+              :max="mostPerRuntime"
+            >
+              {{ band.viewings }}
+            </progress>
           </div>
-          <progress class="progress is-small is-info" :value="genre.viewings" :max="mostPerGenre">
-            {{ genre.viewings }}
-          </progress>
-        </div>
-        <p v-if="statistics.viewingsWithoutGenre" class="has-text-grey" data-test="without-genre">
-          <RouterLink :to="{ path: '/diary', query: { missing: 'genre' } }"
-            >{{ statistics.viewingsWithoutGenre }} viewings of movies without a genre</RouterLink
-          >.
-        </p>
-        <p v-else-if="statistics.genres.length === 0" class="has-text-grey">Nothing to show yet.</p>
-      </div>
-
-      <h2 class="title is-5">Decades</h2>
-      <div class="box" data-test="decades">
-        <div v-for="decade in statistics.decades" :key="decade.decade" class="mb-3">
-          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-            <span>{{ decade.decade }}s</span>
-            <span>{{ decade.viewings }}</span>
-          </div>
-          <progress
-            class="progress is-small is-primary"
-            :value="decade.viewings"
-            :max="mostPerDecade"
+          <p
+            v-if="statistics.totals.viewingsWithKnownRuntime < statistics.totals.viewings"
+            class="has-text-grey"
+            data-test="without-runtime"
           >
-            {{ decade.viewings }}
-          </progress>
+            Over {{ statistics.totals.viewingsWithKnownRuntime }} of
+            {{ statistics.totals.viewings }} viewings;
+            <RouterLink :to="{ path: '/diary', query: { missing: 'runtime' } }"
+              >the others do not say how long they are</RouterLink
+            >.
+          </p>
         </div>
-        <p
-          v-if="statistics.viewingsWithoutReleaseDate"
-          class="has-text-grey"
-          data-test="without-release-date"
-        >
-          <RouterLink :to="{ path: '/diary', query: { missing: 'releaseDate' } }"
-            >{{ statistics.viewingsWithoutReleaseDate }} viewings of movies that do not say when
-            they came out</RouterLink
-          >.
-        </p>
-        <p v-else-if="statistics.decades.length === 0" class="has-text-grey">
-          Nothing to show yet.
-        </p>
-      </div>
+      </details>
 
-      <h2 class="title is-5">Runtimes</h2>
-      <div class="box" data-test="runtimes">
-        <div v-for="band in statistics.runtimes" :key="band.fromMinutes" class="mb-3">
-          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-            <span>{{ runtimeLabel(band) }}</span>
-            <span>{{ band.viewings }}</span>
+      <details class="mb-5" open>
+        <summary class="is-clickable mb-3">
+          <h2 class="title is-5 is-inline">Tags</h2>
+        </summary>
+        <div class="box" data-test="tags">
+          <div v-for="tag in shownTags" :key="tag.tag" class="mb-3">
+            <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+              <span>{{ tag.tag }}</span>
+              <span>{{ tag.viewings }} · {{ stars(tag.averageRating) }}</span>
+            </div>
+            <progress class="progress is-small is-success" :value="tag.viewings" :max="mostPerTag">
+              {{ tag.viewings }}
+            </progress>
           </div>
-          <progress
-            class="progress is-small is-danger"
-            :value="band.viewings"
-            :max="mostPerRuntime"
+          <button
+            v-if="statistics.tags.length > TOP_TAGS"
+            type="button"
+            class="button is-small"
+            :aria-expanded="showAllTags"
+            @click="showAllTags = !showAllTags"
           >
-            {{ band.viewings }}
-          </progress>
+            {{ showAllTags ? `Show top ${TOP_TAGS}` : `Show all ${statistics.tags.length} tags` }}
+          </button>
+          <p v-if="statistics.tags.length === 0" class="has-text-grey">
+            You have not tagged a viewing yet.
+          </p>
         </div>
-        <p
-          v-if="statistics.totals.viewingsWithKnownRuntime < statistics.totals.viewings"
-          class="has-text-grey"
-          data-test="without-runtime"
-        >
-          Over {{ statistics.totals.viewingsWithKnownRuntime }} of
-          {{ statistics.totals.viewings }} viewings;
-          <RouterLink :to="{ path: '/diary', query: { missing: 'runtime' } }"
-            >the others do not say how long they are</RouterLink
-          >.
-        </p>
-      </div>
-
-      <h2 class="title is-5">Tags</h2>
-      <div class="box" data-test="tags">
-        <div v-for="tag in shownTags" :key="tag.tag" class="mb-3">
-          <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-            <span>{{ tag.tag }}</span>
-            <span>{{ tag.viewings }} · {{ stars(tag.averageRating) }}</span>
-          </div>
-          <progress class="progress is-small is-success" :value="tag.viewings" :max="mostPerTag">
-            {{ tag.viewings }}
-          </progress>
-        </div>
-        <button
-          v-if="statistics.tags.length > TOP_TAGS"
-          type="button"
-          class="button is-small"
-          :aria-expanded="showAllTags"
-          @click="showAllTags = !showAllTags"
-        >
-          {{ showAllTags ? `Show top ${TOP_TAGS}` : `Show all ${statistics.tags.length} tags` }}
-        </button>
-        <p v-if="statistics.tags.length === 0" class="has-text-grey">
-          You have not tagged a viewing yet.
-        </p>
-      </div>
+      </details>
     </template>
   </template>
 </template>
