@@ -44,6 +44,7 @@ public sealed class MoviesApi(ApiClient client)
             "/api/movies" + QueryString.Build(
                 ("search", query.Search),
                 ("genreId", query.GenreId),
+                ("watched", query.Watched),
                 ("yearFrom", query.YearFrom),
                 ("yearTo", query.YearTo),
                 ("ratingFrom", query.RatingFrom),

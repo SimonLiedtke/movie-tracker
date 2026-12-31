@@ -18,7 +18,7 @@
 
 <div class="box">
     <div class="columns is-multiline">
-        <div class="column is-12-tablet is-6-desktop">
+        <div class="column is-12-tablet is-3-desktop">
             <div class="field">
                 <label class="label" for="search">Search my movies</label>
                 <div class="control">
@@ -27,7 +27,7 @@
                 </div>
             </div>
         </div>
-        <div class="column is-6-tablet is-3-desktop">
+        <div class="column is-4-tablet is-3-desktop">
             <div class="field">
                 <label class="label" for="genre">Genre</label>
                 <div class="control">
@@ -44,7 +44,21 @@
                 </div>
             </div>
         </div>
-        <div class="column is-6-tablet is-3-desktop">
+        <div class="column is-4-tablet is-3-desktop">
+            <div class="field">
+                <label class="label" for="watched">Watched</label>
+                <div class="control">
+                    <div class="select is-fullwidth">
+                        <select id="watched" value="@WatchedValue" @onchange="OnWatched">
+                            <option value="">All</option>
+                            <option value="true">Watched Only</option>
+                            <option value="false">Unwatched Only</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="column is-4-tablet is-3-desktop">
             <div class="field">
                 <label class="label" for="sort">Sort by</label>
                 <div class="control">
@@ -197,6 +211,8 @@ else if (loading)
 
     [SupplyParameterFromQuery(Name = "genreId")] public string? GenreIdText { get; set; }
 
+    [SupplyParameterFromQuery(Name = "watched")] public string? WatchedText { get; set; }
+
     [SupplyParameterFromQuery(Name = "yearFrom")] public string? YearFrom { get; set; }
 
     [SupplyParameterFromQuery(Name = "yearTo")] public string? YearTo { get; set; }
@@ -227,9 +243,12 @@ else if (loading)
 
     /// <summary>Whether a filter is set (the sort order and the page are none).</summary>
     private bool HasFilter =>
-        query.Search is { Length: > 0 } || query.GenreId is not null
+        query.Search is { Length: > 0 } || query.GenreId is not null || query.Watched is not null
         || query.YearFrom is not null || query.YearTo is not null
         || query.RatingFrom is not null || query.RatingTo is not null;
+
+    /// <summary>The value of the selected option.</summary>
+    private string WatchedValue => query.Watched switch { true => "true", false => "false", null => "" };
 
     protected override void OnInitialized() => _ = LoadGenresAsync();
 
@@ -252,7 +271,9 @@ else if (loading)
             Parse.Number(PageText) ?? 1,
             PageSize,
             RatingFrom: Parse.Number(RatingFrom),
-            RatingTo: Parse.Number(RatingTo));
+            RatingTo: Parse.Number(RatingTo),
+            // Anything else in the URL is dropped: both watched and unwatched movies.
+            Watched: WatchedText switch { "true" => true, "false" => false, _ => null });
 
         if (loadedQuery is null || query.Search != previous.Search)
         {
@@ -349,6 +370,8 @@ else if (loading)
     }
 
     private void OnGenre(ChangeEventArgs args) => UpdateQuery(replace: false, ("genreId", args.Value?.ToString()));
+
+    private void OnWatched(ChangeEventArgs args) => UpdateQuery(replace: false, ("watched", args.Value?.ToString()));
 
     private void OnYearFromInput(ChangeEventArgs args) => yearFromText = args.Value?.ToString() ?? "";
 
