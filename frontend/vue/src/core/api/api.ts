@@ -48,9 +48,12 @@ function createGenresApi(http: Http) {
 function createMoviesApi(http: Http) {
   return {
     /** The user's movies: added manually, logged or on the watchlist. */
-    list(query: MovieQuery = {}): Promise<PagedResponse<MovieSummary>> {
+    list({ tagMatch, ...query }: MovieQuery = {}): Promise<PagedResponse<MovieSummary>> {
       return body(
-        http.get<PagedResponse<MovieSummary>>(`${BASE}/movies`, { params: toSearchParams(query) }),
+        http.get<PagedResponse<MovieSummary>>(`${BASE}/movies`, {
+          // The match mode means nothing without tags.
+          params: toSearchParams({ ...query, tagMatch: query.tag?.length ? tagMatch : undefined }),
+        }),
       );
     },
 

@@ -10,6 +10,7 @@ import type {
   MovieSort,
   MovieSummary,
   PagedResponse,
+  TagMatch,
 } from '../../core/api/models';
 import { yearOf } from '../../shared/dates';
 import ErrorNotification from '../../shared/ErrorNotification.vue';
@@ -19,6 +20,8 @@ import Poster from '../../shared/Poster.vue';
 import { mergeQuery } from '../../shared/query';
 import Rating from '../../shared/Rating.vue';
 import { RATING_OPTIONS } from '../../shared/rating-format';
+import TagFilter from '../../shared/TagFilter.vue';
+import { filterTags } from '../../shared/tags';
 
 const PAGE_SIZE = 24;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -36,6 +39,8 @@ const SORT_OPTIONS: { value: MovieSort; label: string }[] = [
 const props = defineProps<{
   search?: string;
   genreId?: string;
+  tag?: string[];
+  tagMatch?: string;
   watched?: string;
   yearFrom?: string;
   yearTo?: string;
@@ -59,6 +64,9 @@ function parseWatched(value: string | undefined): boolean | undefined {
 const query = computed<MovieQuery>(() => ({
   search: props.search,
   genreId: number(props.genreId),
+  tag: filterTags(props.tag),
+  // "any" is the default, so it is not sent.
+  tagMatch: props.tagMatch === 'all' ? 'all' : undefined,
   watched: parseWatched(props.watched),
   yearFrom: number(props.yearFrom),
   yearTo: number(props.yearTo),
@@ -71,10 +79,11 @@ const query = computed<MovieQuery>(() => ({
 
 /** Whether a filter is set (the sort order and the page are none). */
 const hasFilter = computed(() => {
-  const { search, genreId, watched, yearFrom, yearTo, ratingFrom, ratingTo } = query.value;
+  const { search, genreId, tag, watched, yearFrom, yearTo, ratingFrom, ratingTo } = query.value;
   return !!(
     search ||
     genreId ||
+    tag ||
     watched !== undefined ||
     yearFrom ||
     yearTo ||
@@ -88,6 +97,17 @@ api.genres.list().then(
   (loaded) => (genres.value = loaded),
   () => undefined, // Without genres, the filter just has no choices.
 );
+
+/** The tags in the diary and on the watchlist, which the tag filter offers. Those that cannot be loaded are left out. */
+const knownTags = ref<string[]>([]);
+
+async function loadTags(): Promise<void> {
+  const none = (): string[] => [];
+  const tags = await Promise.all([api.diary.tags().catch(none), api.watchlist.tags().catch(none)]);
+  knownTags.value = tags.flat();
+}
+
+void loadTags();
 
 const result = ref<PagedResponse<MovieSummary> | null>(null);
 const loading = ref(true);
@@ -157,6 +177,14 @@ function onFilter(
   updateQuery({ [key]: value || undefined });
 }
 
+function onTags(tags: string[]): void {
+  updateQuery({ tag: tags });
+}
+
+function onTagMatch(match: TagMatch): void {
+  updateQuery({ tagMatch: match === 'all' ? 'all' : undefined });
+}
+
 function openMovie(movie: MovieRef): void {
   router.push(`/movies/${movie.id}`);
 }
@@ -170,7 +198,10 @@ function clearFilters(): void {
 }
 
 /** Changing a filter starts again at page 1. */
-function updateQuery(changes: Record<string, string | undefined>, replace = false): void {
+function updateQuery(
+  changes: Record<string, string | string[] | undefined>,
+  replace = false,
+): void {
   const merged = mergeQuery(router.currentRoute.value.query, { ...changes, page: undefined });
   if (replace) {
     router.replace({ query: merged });
@@ -361,6 +392,14 @@ function updateQuery(changes: Record<string, string | undefined>, replace = fals
         </div>
       </div>
     </div>
+    <TagFilter
+      :tags="knownTags"
+      :selected="query.tag ?? []"
+      :match="query.tagMatch ?? 'any'"
+      items="movies"
+      @change="onTags"
+      @match-change="onTagMatch"
+    />
   </div>
 
   <ErrorNotification :error="error" @dismiss="error = null" />
