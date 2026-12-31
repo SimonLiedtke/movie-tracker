@@ -740,8 +740,8 @@ paths:
       operationId: getStatistics
       summary: What the user's diary adds up to
       description: |
-        The totals of the user's whole diary, and the viewings per month, how often each rating was given, the
-        genres, decades, runtimes and tags of the viewings that match the filters. Counted over their own viewings only.
+        The totals of the user's whole diary, and the viewings per month and per weekday, how often each rating
+        was given, the genres, decades, runtimes and tags of the viewings that match the filters. Counted over their own viewings only.
       parameters:
         - name: period
           in: query
@@ -1236,6 +1236,7 @@ components:
         - allTags
         - thisYear
         - viewingsPerMonth
+        - viewingsPerWeekday
         - ratings
         - genres
         - viewingsWithoutGenre
@@ -1257,6 +1258,10 @@ components:
           type: array
           description: The twelve months of the period, January first, including the ones without a viewing.
           items: { $ref: '#/components/schemas/MonthlyViewings' }
+        viewingsPerWeekday:
+          type: array
+          description: The seven days of the week, Monday first, including the ones without a viewing.
+          items: { $ref: '#/components/schemas/WeekdayViewings' }
         ratings:
           type: array
           description: How often each rating was given, from half a star to five, lowest first.
@@ -1372,6 +1377,17 @@ components:
           minimum: 1
           maximum: 12
           description: From 1 (January) to 12 (December).
+        viewings: { type: integer }
+
+    WeekdayViewings:
+      type: object
+      required: [weekday, viewings]
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: From 1 (Monday) to 7 (Sunday), as in ISO 8601.
         viewings: { type: integer }
 
     RatingCount:

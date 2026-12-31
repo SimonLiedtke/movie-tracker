@@ -16,8 +16,8 @@ namespace MovieTracker.Api.Controllers;
 public sealed class StatisticsController(StatisticsService statistics) : ControllerBase
 {
     /// <summary>
-    /// What the signed-in user's diary adds up to: the totals of the whole diary, and the viewings per month, how
-    /// often each rating was given, the genres, decades, runtimes and tags of the viewings that match the filters.
+    /// What the signed-in user's diary adds up to: the totals of the whole diary, and the viewings per month and
+    /// per weekday, how often each rating was given, the genres, decades, runtimes and tags of the viewings that match the filters.
     /// About their own viewings only. <paramref name="period"/> is <c>thisYear</c> (the default), a year, e.g.
     /// <c>2025</c>, or <c>allTime</c>. With <paramref name="tag"/> (repeatable), only viewings with any
     /// (<c>tagMatch=any</c>, the default) or all (<c>tagMatch=all</c>) of these tags count (case does not matter).

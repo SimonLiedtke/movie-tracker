@@ -37,6 +37,10 @@ const statistics = (changes: Partial<StatisticsData> = {}): StatisticsData => ({
   allTags: ['cinema', 'home'],
   thisYear: 2026,
   viewingsPerMonth: months(1, 0, 3, 2, 0, 0, 1, 1, 0, 2, 2, 0),
+  viewingsPerWeekday: [1, 0, 1, 0, 3, 5, 2].map((viewings, index) => ({
+    weekday: index + 1,
+    viewings,
+  })),
   ratings: ratings({ 7: 6, 8: 4, 10: 2 }),
   genres: [
     { name: 'Horror', viewings: 7, averageRating: 8 },
@@ -143,6 +147,24 @@ describe('Statistics', () => {
     expect(monthBars[1]).toEqual({ value: '0', max: '3' });
     expect(bars('ratings').length).toBe(10);
     expect(text()).toContain('March 2026');
+  });
+
+  it('draws the weekdays from Monday to Sunday, scaled to the busiest one', async () => {
+    await open();
+
+    const weekdayBars = bars('weekdays');
+    expect(weekdayBars.map((bar) => bar.value)).toEqual(['1', '0', '1', '0', '3', '5', '2']);
+    expect(weekdayBars.every((bar) => bar.max === '5')).toBe(true);
+    const labels = Array.from(find('weekdays')!.querySelectorAll('span:first-child'));
+    expect(labels.map((label) => label.textContent)).toEqual([
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ]);
   });
 
   const period = () => page().querySelector<HTMLSelectElement>('#period')!;
@@ -311,6 +333,7 @@ describe('Statistics', () => {
     const views = Array.from(page().querySelectorAll('details'));
     expect(views.map((view) => view.querySelector('summary')!.textContent!.trim())).toEqual([
       'Viewings per month',
+      'Viewings per weekday',
       'Ratings',
       'Genres',
       'Decades',

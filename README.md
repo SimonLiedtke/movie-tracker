@@ -149,6 +149,8 @@ error.
   tags to choose from (`allTags`). Each of the views below can be collapsed.
 - **Viewings per month**, always January to December. Months without a viewing are part of the answer, since a gap
   is part of the picture. For all time, each month is the sum over all years (January is every January in the diary).
+- **Viewings per weekday**, always Monday to Sunday, including the days without a viewing. The API numbers them from
+  1 (Monday) to 7 (Sunday).
 - **How often each rating was given**, over all ten half-star steps, including the ones never given: an empty bar
   is what makes the shape readable.
 - **The decades** the watched movies came out in, from the oldest watched decade to the newest. The decades in

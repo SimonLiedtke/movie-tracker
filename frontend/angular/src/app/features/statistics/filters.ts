@@ -5,6 +5,7 @@ import type {
   Statistics,
   StatisticsPeriod,
   StatisticsQuery,
+  WeekdayViewings,
 } from '../../core/api/models';
 
 /** The period of a URL. Anything else is dropped: the API answers 400 for a value it does not know. */
@@ -44,6 +45,12 @@ export function monthLabel({ year, month }: MonthlyViewings): string {
     month: 'long',
     year: year === null ? undefined : 'numeric',
   });
+}
+
+/** The name of a weekday, e.g. "Monday". */
+export function weekdayLabel({ weekday }: WeekdayViewings): string {
+  // January 1, 2024 was a Monday, so the first week of that month has the days in order.
+  return new Date(2024, 0, weekday).toLocaleDateString('en-US', { weekday: 'long' });
 }
 
 /**

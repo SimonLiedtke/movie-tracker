@@ -63,6 +63,7 @@ public sealed class StatisticsServiceTests
         Assert.Null(statistics.Totals.LastViewingOn);
         // The page draws these, so they are there even with nothing to show.
         Assert.Equal(12, statistics.ViewingsPerMonth.Count);
+        Assert.Equal(Enumerable.Range(1, 7).Select(day => new WeekdayViewings(day, 0)), statistics.ViewingsPerWeekday);
         Assert.All(statistics.ViewingsPerMonth, month => Assert.Equal(0, month.Viewings));
         Assert.Equal(10, statistics.Ratings.Count);
         Assert.All(statistics.Ratings, rating => Assert.Equal(0, rating.Viewings));
@@ -151,6 +152,20 @@ public sealed class StatisticsServiceTests
         // October is empty, and says so rather than being left out: a gap is part of the picture.
         Assert.Equal(
             [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0], statistics.ViewingsPerMonth.Select(month => month.Viewings));
+    }
+
+    [Fact]
+    public async Task The_weekdays_are_monday_to_sunday_with_their_gaps()
+    {
+        var statistics = await GetAsync(
+            // A Monday, two Saturdays of different years, and a Sunday, which .NET would put first.
+            Viewing(watchedOn: new DateOnly(2026, 11, 2)),
+            Viewing(watchedOn: new DateOnly(2026, 11, 7)),
+            Viewing(watchedOn: new DateOnly(2025, 11, 8)),
+            Viewing(watchedOn: new DateOnly(2026, 11, 8)));
+
+        Assert.Equal(Enumerable.Range(1, 7), statistics.ViewingsPerWeekday.Select(weekday => weekday.Weekday));
+        Assert.Equal([1, 0, 0, 0, 0, 2, 1], statistics.ViewingsPerWeekday.Select(weekday => weekday.Viewings));
     }
 
     private async Task<IReadOnlyList<MonthlyViewings>> GetMonthsAsync(
@@ -249,6 +264,7 @@ public sealed class StatisticsServiceTests
         Assert.Equal(["cinema", "home"], statistics.AllTags);
         Assert.Equal(2026, statistics.ThisYear);
         Assert.Equal(2, statistics.ViewingsPerMonth.Sum(month => month.Viewings));
+        Assert.Equal(2, statistics.ViewingsPerWeekday.Sum(weekday => weekday.Viewings));
         Assert.Equal(9, Assert.Single(statistics.Ratings, rating => rating.Viewings > 0).Rating.HalfStars);
         Assert.Equal([new GenreStatistics("Horror", 1, 9m)], statistics.Genres);
         Assert.Equal(1, statistics.ViewingsWithoutGenre);

@@ -28,6 +28,7 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
         Assert.Null(statistics.Totals.FirstViewingOn);
         // The page draws these even with nothing to show.
         Assert.Equal(12, statistics.ViewingsPerMonth.Count);
+        Assert.Equal(7, statistics.ViewingsPerWeekday.Count);
         Assert.Equal(10, statistics.Ratings.Count);
         Assert.Empty(statistics.Genres);
         Assert.Empty(statistics.Tags);
@@ -99,6 +100,20 @@ public sealed class StatisticsTests(ApiFactory factory) : ApiTestBase(factory)
         Assert.All(months, month => Assert.Equal(2026, month.Year));
         // October has nothing and says so, instead of being left out, and so does December, which is yet to come.
         Assert.Equal([0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0], months.Select(month => month.Viewings));
+    }
+
+    [Fact]
+    public async Task The_viewings_are_counted_per_weekday_from_monday_to_sunday()
+    {
+        var movie = await CreateMovieAsync();
+        // A Sunday and a Wednesday.
+        await LogAsync(movie.Id, "2026-11-01");
+        await LogAsync(movie.Id, "2026-09-30");
+
+        var weekdays = (await GetAsync()).ViewingsPerWeekday;
+
+        Assert.Equal(Enumerable.Range(1, 7), weekdays.Select(weekday => weekday.Weekday));
+        Assert.Equal([0, 0, 1, 0, 0, 0, 1], weekdays.Select(weekday => weekday.Viewings));
     }
 
     private async Task<IReadOnlyList<MonthlyViewingsResponse>> GetMonthsAsync(string query) =>

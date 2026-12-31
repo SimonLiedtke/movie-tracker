@@ -31,6 +31,10 @@ public static class Dates
     /// <summary>The name of a month from 1 to 12, e.g. "November".</summary>
     public static string FormatMonthName(int month) => English.DateTimeFormat.GetMonthName(month);
 
+    /// <summary>The name of a weekday from 1 (Monday) to 7 (Sunday), e.g. "Monday".</summary>
+    public static string FormatWeekdayName(int weekday) =>
+        English.DateTimeFormat.GetDayName((DayOfWeek)(weekday % 7));
+
     /// <summary>The day within its month, e.g. "Sat 7".</summary>
     public static string FormatDay(DateOnly date) => date.ToString("ddd d", English);
 

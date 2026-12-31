@@ -118,6 +118,31 @@
 
         <details class="mb-5" open>
           <summary class="is-clickable mb-3">
+            <h2 class="title is-5 is-inline">Viewings per weekday</h2>
+          </summary>
+          <div class="box">
+            <div data-test="weekdays">
+              @for (weekday of statistics.viewingsPerWeekday; track weekday.weekday) {
+                <div class="mb-3">
+                  <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                    <span>{{ weekdayLabel(weekday) }}</span>
+                    <span>{{ weekday.viewings }}</span>
+                  </div>
+                  <progress
+                    class="progress is-small is-link"
+                    [value]="weekday.viewings"
+                    [max]="mostPerWeekday()"
+                  >
+                    {{ weekday.viewings }}
+                  </progress>
+                </div>
+              }
+            </div>
+          </div>
+        </details>
+
+        <details class="mb-5" open>
+          <summary class="is-clickable mb-3">
             <h2 class="title is-5 is-inline">Ratings</h2>
           </summary>
           <div class="box" data-test="ratings">

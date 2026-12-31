@@ -33,6 +33,7 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
             PerTag(diary).Select(tag => tag.Tag).ToList(),
             today.Year,
             PerMonth(viewings, year),
+            PerWeekday(viewings),
             PerRating(viewings),
             PerGenre(viewings),
             viewings.Count(viewing => viewing.GenreNames.Count == 0),
@@ -83,6 +84,22 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
             .Select(month => new MonthlyViewings(year, month, counts.GetValueOrDefault(month)))
             .ToList();
     }
+
+    /// <summary>Monday to Sunday, including the days nothing was ever watched on.</summary>
+    private static IReadOnlyList<WeekdayViewings> PerWeekday(IReadOnlyList<ViewingFact> viewings)
+    {
+        var counts = viewings
+            .GroupBy(viewing => IsoWeekday(viewing.WatchedOn))
+            .ToDictionary(group => group.Key, group => group.Count());
+
+        return Enumerable
+            .Range(1, 7)
+            .Select(weekday => new WeekdayViewings(weekday, counts.GetValueOrDefault(weekday)))
+            .ToList();
+    }
+
+    /// <summary>From 1 (Monday) to 7 (Sunday). .NET starts the week with Sunday, as 0.</summary>
+    private static int IsoWeekday(DateOnly date) => date.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)date.DayOfWeek;
 
     /// <summary>Every rating, including the ones never given: an empty bar is what makes the shape readable.</summary>
     private static IReadOnlyList<RatingCount> PerRating(IReadOnlyList<ViewingFact> viewings)

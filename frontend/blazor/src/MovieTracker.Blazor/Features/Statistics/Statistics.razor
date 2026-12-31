@@ -125,6 +125,31 @@
 
                 <details class="mb-5" open>
                     <summary class="is-clickable mb-3">
+                        <h2 class="title is-5 is-inline">Viewings per weekday</h2>
+                    </summary>
+                    <div class="box">
+                        <div data-test="weekdays">
+                            @{
+                                var mostPerWeekday = Most(data.ViewingsPerWeekday.Select(row => row.Viewings));
+                            }
+                            @foreach (var weekday in data.ViewingsPerWeekday)
+                            {
+                                <div class="mb-3">
+                                    <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+                                        <span>@Dates.FormatWeekdayName(weekday.Weekday)</span>
+                                        <span>@weekday.Viewings</span>
+                                    </div>
+                                    <progress class="progress is-small is-link" value="@weekday.Viewings" max="@mostPerWeekday">
+                                        @weekday.Viewings
+                                    </progress>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </details>
+
+                <details class="mb-5" open>
+                    <summary class="is-clickable mb-3">
                         <h2 class="title is-5 is-inline">Ratings</h2>
                     </summary>
                     <div class="box" data-test="ratings">

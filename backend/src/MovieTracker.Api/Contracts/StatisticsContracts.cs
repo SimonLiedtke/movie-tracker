@@ -4,6 +4,7 @@ namespace MovieTracker.Api.Contracts;
 /// <param name="AllTags">Every tag of the diary, most used first: what the viewings can be filtered by.</param>
 /// <param name="ThisYear">The year that the period <c>thisYear</c> stands for.</param>
 /// <param name="ViewingsPerMonth">The twelve months of the period, January first, including the ones without a viewing.</param>
+/// <param name="ViewingsPerWeekday">The seven days of the week, Monday first, including the ones without a viewing.</param>
 /// <param name="Ratings">How often each rating was given, from half a star to five, lowest first.</param>
 /// <param name="Genres">The genres of the watched movies, most watched first. A viewing counts for each genre of
 /// its movie, so these add up to more than the viewings.</param>
@@ -23,6 +24,7 @@ public sealed record StatisticsResponse(
     IReadOnlyList<string> AllTags,
     int ThisYear,
     IReadOnlyList<MonthlyViewingsResponse> ViewingsPerMonth,
+    IReadOnlyList<WeekdayViewingsResponse> ViewingsPerWeekday,
     IReadOnlyList<RatingCountResponse> Ratings,
     IReadOnlyList<GenreStatisticsResponse> Genres,
     int ViewingsWithoutGenre,
@@ -68,6 +70,9 @@ public sealed record ViewingTotalsResponse(
 /// <param name="Year">The year of the month. Null if the viewings are those of this month in all years.</param>
 /// <param name="Month">From 1 (January) to 12 (December).</param>
 public sealed record MonthlyViewingsResponse(int? Year, int Month, int Viewings);
+
+/// <param name="Weekday">From 1 (Monday) to 7 (Sunday), as in ISO 8601.</param>
+public sealed record WeekdayViewingsResponse(int Weekday, int Viewings);
 
 /// <param name="Rating">In half stars: 1 is half a star, 10 is five stars.</param>
 public sealed record RatingCountResponse(int Rating, int Viewings);
