@@ -5,23 +5,23 @@ import { catchError, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs'
 import { StatisticsApi } from '../../core/api/api';
 import { ApiError, toApiError } from '../../core/api/api-error';
 import {
-  MonthlyViewings,
-  MonthlyViewingsQuery,
+  MissingMovieData,
   RuntimeViewings,
   Statistics as StatisticsData,
+  StatisticsQuery,
   TagMatch,
 } from '../../core/api/models';
 import { formatDate } from '../../shared/dates';
 import { ErrorNotification } from '../../shared/error-notification';
 import { formatRating } from '../../shared/rating';
 import { TagFilter, filterTags } from '../../shared/tags';
-import { monthLabel, parsePeriod, yearOptions } from './month-filters';
+import { diaryFilters, monthLabel, parsePeriod, yearOptions } from './filters';
 
 /** How many tags are shown at first: enough to see a habit, few enough to read. */
 const TOP_TAGS = 10;
 
-/** The filters of the viewings per month, from the URL. */
-function parseQuery(params: ParamMap): MonthlyViewingsQuery {
+/** The filters, from the URL. */
+function parseQuery(params: ParamMap): StatisticsQuery {
   return {
     period: parsePeriod(params.get('period')),
     tag: filterTags(params.getAll('tag')),
@@ -30,7 +30,7 @@ function parseQuery(params: ParamMap): MonthlyViewingsQuery {
 }
 
 /** What the request depends on: the match mode means nothing without tags. */
-function requestKey(query: MonthlyViewingsQuery): string {
+function requestKey(query: StatisticsQuery): string {
   return JSON.stringify({ ...query, tagMatch: query.tag ? query.tagMatch : undefined });
 }
 
@@ -49,9 +49,11 @@ export class Statistics {
   protected readonly formatRating = formatRating;
   protected readonly statistics = signal<StatisticsData | null>(null);
   protected readonly loading = signal(true);
+  /** Whether there is no answer for the filters. The totals and the filters are still there then. */
+  protected readonly failed = signal(false);
   protected readonly error = signal<ApiError | null>(null);
 
-  /** The filters of the viewings per month; the rest of the page is about the whole diary. */
+  /** The filters of everything but the totals, which are those of the whole diary. */
   protected readonly query = toSignal(this.route.queryParamMap.pipe(map(parseQuery)), {
     requireSync: true,
   });
@@ -59,22 +61,17 @@ export class Statistics {
     const statistics = this.statistics();
     return statistics ? yearOptions(statistics, this.query().period) : [];
   });
-  protected readonly tagNames = computed(() => (this.statistics()?.tags ?? []).map((t) => t.tag));
-  /** The answer for the filters; "unfiltered" without any, as the statistics have those months already. */
-  private readonly filteredMonths = signal<MonthlyViewings[] | 'unfiltered'>([]);
-  protected readonly loadingMonths = signal(false);
-  protected readonly months = computed(() => {
-    const filtered = this.filteredMonths();
-    return filtered === 'unfiltered' ? (this.statistics()?.viewingsPerMonth ?? []) : filtered;
-  });
 
   /** Bars are drawn against the busiest row, so the tallest one always fills its track. */
-  protected readonly mostPerMonth = computed(() => this.most(this.months()));
+  protected readonly mostPerMonth = computed(() => this.most(this.statistics()?.viewingsPerMonth));
   protected readonly mostPerRating = computed(() => this.most(this.statistics()?.ratings));
   protected readonly mostPerGenre = computed(() => this.most(this.statistics()?.genres));
   protected readonly mostPerDecade = computed(() => this.most(this.statistics()?.decades));
   protected readonly mostPerRuntime = computed(() => this.most(this.statistics()?.runtimes));
   protected readonly mostPerTag = computed(() => this.most(this.statistics()?.tags));
+
+  protected readonly ratedViewings = computed(() => this.total(this.statistics()?.ratings));
+  protected readonly viewingsWithRuntime = computed(() => this.total(this.statistics()?.runtimes));
 
   protected readonly topTags = TOP_TAGS;
   protected readonly showAllTags = signal(false);
@@ -90,37 +87,27 @@ export class Statistics {
   );
 
   constructor() {
-    this.statisticsApi.get().subscribe({
-      next: (statistics) => {
-        this.statistics.set(statistics);
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.error.set(toApiError(error));
-        this.loading.set(false);
-      },
-    });
-
     this.route.queryParamMap
       .pipe(
         map(parseQuery),
         distinctUntilChanged((a, b) => requestKey(a) === requestKey(b)),
-        tap(() => this.loadingMonths.set(true)),
+        tap(() => this.loading.set(true)),
         switchMap((query) =>
-          query.period || query.tag
-            ? this.statisticsApi.viewingsPerMonth(query).pipe(
-                catchError((error: unknown) => {
-                  this.error.set(toApiError(error));
-                  return of([]);
-                }),
-              )
-            : of('unfiltered' as const),
+          this.statisticsApi.get(query).pipe(
+            tap(() => this.error.set(null)),
+            catchError((error: unknown) => {
+              this.error.set(toApiError(error));
+              return of(null);
+            }),
+          ),
         ),
         takeUntilDestroyed(),
       )
-      .subscribe((months) => {
-        this.filteredMonths.set(months);
-        this.loadingMonths.set(false);
+      .subscribe((statistics) => {
+        // The previous answer stays, for the totals and the filters.
+        this.statistics.update((previous) => statistics ?? previous);
+        this.failed.set(!statistics);
+        this.loading.set(false);
       });
   }
 
@@ -154,6 +141,15 @@ export class Statistics {
   /** The rating in stars, as it is shown, from the half stars the API counts in. */
   protected stars(halfStars: number | null): string {
     return halfStars === null ? '–' : (halfStars / 2).toFixed(1);
+  }
+
+  /** The filters of the diary that list the viewings which a view leaves out. */
+  protected missingIn(statistics: StatisticsData, missing: MissingMovieData): Params {
+    return diaryFilters(missing, statistics, this.query());
+  }
+
+  private total(rows: { viewings: number }[] | undefined): number {
+    return (rows ?? []).reduce((sum, row) => sum + row.viewings, 0);
   }
 
   private most(rows: { viewings: number }[] | undefined): number {

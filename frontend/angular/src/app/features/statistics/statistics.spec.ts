@@ -34,6 +34,8 @@ const statistics = (changes: Partial<StatisticsData> = {}): StatisticsData => ({
     lastViewingOn: '2026-11-12',
     ...changes.totals,
   },
+  allTags: ['cinema', 'home'],
+  thisYear: 2026,
   viewingsPerMonth: months(1, 0, 3, 2, 0, 0, 1, 1, 0, 2, 2, 0),
   ratings: ratings({ 7: 6, 8: 4, 10: 2 }),
   genres: [
@@ -53,6 +55,7 @@ const statistics = (changes: Partial<StatisticsData> = {}): StatisticsData => ({
     { fromMinutes: 120, toMinutes: 150, viewings: 0 },
     { fromMinutes: 150, toMinutes: null, viewings: 1 },
   ],
+  viewingsWithoutRuntime: 0,
   tags: [{ tag: 'cinema', viewings: 4, averageRating: 9 }],
   ...changes,
 });
@@ -148,16 +151,19 @@ describe('Statistics', () => {
       (button) => button.textContent!.trim() === label,
     )!;
   const url = () => TestBed.inject(Router).url;
-  const MONTHS_URL = '/api/statistics/viewings-per-month';
-
   async function answerMonths(query: string, ...viewings: number[]) {
     await harness.fixture.whenStable();
-    http.expectOne(MONTHS_URL + query).flush(months(...viewings));
+    http.expectOne('/api/statistics' + query).flush(
+      statistics({
+        allTags: ['cinema', 'horror'],
+        viewingsPerMonth: months(...viewings),
+      }),
+    );
     await harness.fixture.whenStable();
     harness.detectChanges();
   }
 
-  it('shows the viewings per month of a year or of all time', async () => {
+  it('shows the statistics of a year or of all time', async () => {
     const totals = { ...statistics().totals, firstViewingOn: '2024-05-01' };
     await open(statistics({ totals }));
     expect(Array.from(period().options).map((option) => option.text.trim())).toEqual([
@@ -179,25 +185,26 @@ describe('Statistics', () => {
     period().value = 'allTime';
     period().dispatchEvent(new Event('change'));
     await harness.fixture.whenStable();
-    http.expectOne(MONTHS_URL + '?period=allTime').flush(monthsOf(null, 5));
+    http
+      .expectOne('/api/statistics?period=allTime')
+      .flush(statistics({ totals, viewingsPerMonth: monthsOf(null, 5) }));
     await harness.fixture.whenStable();
     harness.detectChanges();
     expect(bars('months')).toEqual([{ value: '5', max: '5' }]);
     // The month of all years, so it says none.
     expect(find('months')!.querySelector('span')!.textContent).toBe('January');
 
-    // The statistics have the months of this year already, so nothing is requested.
     period().value = '';
     period().dispatchEvent(new Event('change'));
-    await harness.fixture.whenStable();
+    await answerMonths('', 1, 2);
     expect(url()).toBe('/statistics');
-    expect(bars('months').length).toBe(12);
+    expect(bars('months').length).toBe(2);
   });
 
-  it('counts the viewings per month with any or all of several tags', async () => {
+  it('counts the viewings with any or all of several tags', async () => {
     await open(
       statistics({
-        tags: ['cinema', 'horror'].map((tag) => ({ tag, viewings: 2, averageRating: null })),
+        allTags: ['cinema', 'horror'],
       }),
     );
 
@@ -211,13 +218,12 @@ describe('Statistics', () => {
 
     expect(bars('months')).toEqual([{ value: '1', max: '1' }]);
     expect(url()).toBe('/statistics?tag=cinema&tag=horror&tagMatch=all');
-    // The filters are those of this chart only.
+    // The totals are those of the whole diary.
     expect(find('viewings')!.textContent).toContain('12');
   });
 
-  it('takes the filters of the viewings per month from the URL', async () => {
+  it('takes the filters from the URL', async () => {
     await harness.navigateByUrl('/statistics?period=2019&tag=cinema', Statistics);
-    http.expectOne('/api/statistics').flush(statistics());
     await answerMonths('?period=2019&tag=cinema', 7);
 
     expect(period().value).toBe('2019');
@@ -234,19 +240,69 @@ describe('Statistics', () => {
     expect(bars('months').length).toBe(12);
   });
 
-  it('reports that the filtered months cannot be loaded, and keeps the rest', async () => {
+  it('applies the filters to every view, but not to the totals', async () => {
+    await open();
+
+    tagButton('home').click();
+    await harness.fixture.whenStable();
+    http.expectOne('/api/statistics?tag=home').flush(
+      statistics({
+        ratings: ratings(),
+        genres: [],
+        viewingsWithoutGenre: 2,
+        decades: [],
+        runtimes: [{ fromMinutes: 0, toMinutes: 90, viewings: 1 }],
+        viewingsWithoutRuntime: 1,
+        tags: [{ tag: 'home', viewings: 2, averageRating: null }],
+      }),
+    );
+    await harness.fixture.whenStable();
+
+    expect(find('viewings')!.textContent).toContain('12');
+    expect(find('ratings')!.textContent).toContain('No rated viewings.');
+    expect(bars('genres')).toEqual([]);
+    expect(find('decades')!.textContent).toContain('Nothing to show.');
+    expect(find('without-runtime')!.textContent!.replace(/\s+/g, ' ')).toContain('Over 1 of 2');
+    expect(find('tags')!.textContent).toContain('home');
+    // The other tags can still be selected, although nothing that is shown has them.
+    expect(tagButton('cinema')).toBeTruthy();
+    // The links list what is left out of what is shown.
+    expect(find('without-genre')!.querySelector('a')!.getAttribute('href')).toBe(
+      '/diary?missing=genre&from=2026-01-01&to=2026-12-31&tag=home',
+    );
+  });
+
+  it('links to the diary without a period for all time', async () => {
+    await harness.navigateByUrl('/statistics?period=allTime', Statistics);
+    http
+      .expectOne('/api/statistics?period=allTime')
+      .flush(statistics({ viewingsPerMonth: monthsOf(null, 5), viewingsWithoutGenre: 1 }));
+    await harness.fixture.whenStable();
+
+    expect(find('without-genre')!.querySelector('a')!.getAttribute('href')).toBe(
+      '/diary?missing=genre',
+    );
+  });
+
+  it('keeps the totals and the filters when the filtered statistics cannot be loaded', async () => {
     await open();
 
     tagButton('cinema').click();
     await harness.fixture.whenStable();
     http
-      .expectOne(MONTHS_URL + '?tag=cinema')
+      .expectOne('/api/statistics?tag=cinema')
       .flush({ title: 'Server error' }, { status: 500, statusText: 'Server Error' });
     await harness.fixture.whenStable();
 
     expect(page().querySelector('.notification.is-danger')).not.toBeNull();
-    expect(bars('months')).toEqual([]);
-    expect(bars('ratings').length).toBe(10);
+    expect(find('viewings')).not.toBeNull();
+    // These would be the ones of the previous filters.
+    expect(find('views')).toBeNull();
+
+    tagButton('cinema').click();
+    await answerMonths('', 1);
+    expect(page().querySelector('.notification.is-danger')).toBeNull();
+    expect(find('views')).not.toBeNull();
   });
 
   it('has the filters above the views, each of which can be collapsed', async () => {
@@ -344,7 +400,7 @@ describe('Statistics', () => {
     await open(
       statistics({
         viewingsWithoutReleaseDate: 2,
-        totals: { ...statistics().totals, viewingsWithKnownRuntime: 8 },
+        viewingsWithoutRuntime: 4,
       }),
     );
 
@@ -368,18 +424,18 @@ describe('Statistics', () => {
       statistics({
         viewingsWithoutGenre: 3,
         viewingsWithoutReleaseDate: 2,
-        totals: { ...statistics().totals, viewingsWithKnownRuntime: 8 },
+        viewingsWithoutRuntime: 4,
       }),
     );
 
     expect(find('without-genre')!.querySelector('a')!.getAttribute('href')).toBe(
-      '/diary?missing=genre',
+      '/diary?missing=genre&from=2026-01-01&to=2026-12-31',
     );
     expect(find('without-release-date')!.querySelector('a')!.getAttribute('href')).toBe(
-      '/diary?missing=releaseDate',
+      '/diary?missing=releaseDate&from=2026-01-01&to=2026-12-31',
     );
     expect(find('without-runtime')!.querySelector('a')!.getAttribute('href')).toBe(
-      '/diary?missing=runtime',
+      '/diary?missing=runtime&from=2026-01-01&to=2026-12-31',
     );
   });
 
