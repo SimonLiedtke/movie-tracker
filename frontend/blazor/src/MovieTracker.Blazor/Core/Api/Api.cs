@@ -44,6 +44,8 @@ public sealed class MoviesApi(ApiClient client)
             "/api/movies" + QueryString.Build(
                 ("search", query.Search),
                 ("genreId", query.GenreId),
+                ("tag", query.Tag),
+                ("tagMatch", query.Tag is { Count: > 0 } && query.TagMatch == TagMatch.All ? "all" : null),
                 ("watched", query.Watched),
                 ("yearFrom", query.YearFrom),
                 ("yearTo", query.YearTo),

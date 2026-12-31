@@ -124,6 +124,8 @@
             </div>
         </div>
     </div>
+    <TagFilter Available="knownTags" Selected="query.Tag ?? []" OnChange="OnTags"
+               Match="query.TagMatch ?? TagMatch.Any" Items="movies" OnMatchChange="OnTagMatch" />
 </div>
 
 <ErrorNotification Error="error" OnDismiss="() => error = null" />
@@ -211,6 +213,10 @@ else if (loading)
 
     [SupplyParameterFromQuery(Name = "genreId")] public string? GenreIdText { get; set; }
 
+    [SupplyParameterFromQuery(Name = "tag")] public string[]? Tag { get; set; }
+
+    [SupplyParameterFromQuery(Name = "tagMatch")] public string? TagMatchText { get; set; }
+
     [SupplyParameterFromQuery(Name = "watched")] public string? WatchedText { get; set; }
 
     [SupplyParameterFromQuery(Name = "yearFrom")] public string? YearFrom { get; set; }
@@ -226,8 +232,12 @@ else if (loading)
     [SupplyParameterFromQuery(Name = "page")] public string? PageText { get; set; }
 
     private MovieQuery query = new(Sort: MovieSort.Title);
-    private MovieQuery? loadedQuery;
+    private string? loadedKey;
     private IReadOnlyList<Genre> genres = [];
+
+    /// <summary>The tags in the diary and on the watchlist, which the tag filter offers. Those that cannot be loaded are left out.</summary>
+    private IReadOnlyList<string> knownTags = [];
+
     private PagedResponse<MovieSummary>? result;
     private bool loading = true;
     private ApiError? error;
@@ -243,14 +253,18 @@ else if (loading)
 
     /// <summary>Whether a filter is set (the sort order and the page are none).</summary>
     private bool HasFilter =>
-        query.Search is { Length: > 0 } || query.GenreId is not null || query.Watched is not null
+        query.Search is { Length: > 0 } || query.GenreId is not null || query.Tag is not null || query.Watched is not null
         || query.YearFrom is not null || query.YearTo is not null
         || query.RatingFrom is not null || query.RatingTo is not null;
 
     /// <summary>The value of the selected option.</summary>
     private string WatchedValue => query.Watched switch { true => "true", false => "false", null => "" };
 
-    protected override void OnInitialized() => _ = LoadGenresAsync();
+    protected override void OnInitialized()
+    {
+        _ = LoadGenresAsync();
+        _ = LoadKnownTagsAsync();
+    }
 
     public void Dispose()
     {
@@ -273,30 +287,56 @@ else if (loading)
             RatingFrom: Parse.Number(RatingFrom),
             RatingTo: Parse.Number(RatingTo),
             // Anything else in the URL is dropped: both watched and unwatched movies.
-            Watched: WatchedText switch { "true" => true, "false" => false, _ => null });
+            Watched: WatchedText switch { "true" => true, "false" => false, _ => null },
+            Tag: Tags.Filter(Tag),
+            TagMatch: TagMatchText == "all" ? TagMatch.All : null);
 
-        if (loadedQuery is null || query.Search != previous.Search)
+        if (loadedKey is null || query.Search != previous.Search)
         {
             searchText = query.Search ?? "";
         }
 
-        if (loadedQuery is null || query.YearFrom != previous.YearFrom)
+        if (loadedKey is null || query.YearFrom != previous.YearFrom)
         {
             yearFromText = query.YearFrom?.ToString() ?? "";
         }
 
-        if (loadedQuery is null || query.YearTo != previous.YearTo)
+        if (loadedKey is null || query.YearTo != previous.YearTo)
         {
             yearToText = query.YearTo?.ToString() ?? "";
         }
 
-        if (query == loadedQuery)
+        var key = Key(query);
+        if (key == loadedKey)
         {
             return;
         }
 
-        loadedQuery = query;
+        loadedKey = key;
         await LoadAsync(query);
+    }
+
+    /// <summary>What the request depends on. A record compares its list of tags by reference, so they are joined.</summary>
+    private static string Key(MovieQuery query) =>
+        $"{query with { Tag = null, TagMatch = query.Tag is null ? null : query.TagMatch }}|{string.Join(',', query.Tag ?? [])}";
+
+    private async Task LoadKnownTagsAsync()
+    {
+        var tags = await Task.WhenAll(OrNoneAsync(Api.Diary.TagsAsync()), OrNoneAsync(Api.Watchlist.TagsAsync()));
+        knownTags = tags.SelectMany(list => list).ToList();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private static async Task<string[]> OrNoneAsync(Task<string[]> request)
+    {
+        try
+        {
+            return await request;
+        }
+        catch (Exception)
+        {
+            return [];
+        }
     }
 
     private async Task LoadGenresAsync()
@@ -372,6 +412,12 @@ else if (loading)
     private void OnGenre(ChangeEventArgs args) => UpdateQuery(replace: false, ("genreId", args.Value?.ToString()));
 
     private void OnWatched(ChangeEventArgs args) => UpdateQuery(replace: false, ("watched", args.Value?.ToString()));
+
+    private void OnTags(IReadOnlyList<string> tags) => UpdateQuery(replace: false, ("tag", tags));
+
+    private void OnTagMatch(TagMatch match) =>
+        // "any" is the default, so it needs no parameter.
+        UpdateQuery(replace: false, ("tagMatch", match == TagMatch.All ? "all" : null));
 
     private void OnYearFromInput(ChangeEventArgs args) => yearFromText = args.Value?.ToString() ?? "";
 

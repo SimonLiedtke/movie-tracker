@@ -78,6 +78,7 @@ public static class MovieSort
     public const string CreatedAtDescending = "-createdAt";
 }
 
+/// <param name="Tag">Only movies with these tags in the diary or on the watchlist (case does not matter), see <paramref name="TagMatch"/>.</param>
 /// <param name="Watched">True: only movies in the diary; false: only movies that are not; null: both.</param>
 /// <param name="YearFrom">Only movies released in this year or later. Movies without a release date do not match.</param>
 /// <param name="YearTo">Only movies released in this year or earlier. Movies without a release date do not match.</param>
@@ -93,7 +94,9 @@ public sealed record MovieQuery(
     int? PageSize = null,
     int? RatingFrom = null,
     int? RatingTo = null,
-    bool? Watched = null);
+    bool? Watched = null,
+    IReadOnlyList<string>? Tag = null,
+    TagMatch? TagMatch = null);
 
 /// <param name="Rating">Half stars: 1 = 0.5 stars, 10 = 5 stars.</param>
 /// <param name="Tags">Normalized by the server: lower case, alphabetical.</param>

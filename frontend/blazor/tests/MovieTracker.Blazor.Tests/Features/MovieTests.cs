@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using System.Net;
 using MovieTracker.Blazor.Tests.Support;
 
@@ -8,6 +9,8 @@ public class MovieListTests : AppTest
     public MovieListTests()
     {
         Backend.Get("/api/movies", Samples.Page([Samples.Summary(1, rating: 7, watchCount: 2, onWatchlist: true), Samples.Summary(2)], pageSize: 24, total: 60));
+        Backend.Get("/api/diary-entries/tags", new[] { "cinema", "horror" });
+        Backend.Get("/api/watchlist/tags", new[] { "cinema", "weekend" });
     }
 
     private async Task<IRenderedComponent<App>> OpenAsync(string url)
@@ -122,6 +125,57 @@ public class MovieListTests : AppTest
         Assert.Equal("/movies?search=a", CurrentUrl);
     }
 
+    private static IElement[] TagButtons(IRenderedComponent<App> app) =>
+        [.. app.FindAll("[aria-labelledby=tag-filter-label] button")];
+
+    private static IElement Button(IRenderedComponent<App> app, string group, string text) =>
+        app.FindAll($"[aria-labelledby={group}] button").Single(button => button.TextContent.Trim() == text);
+
+    [Fact]
+    public async Task The_tag_filter_offers_the_tags_of_the_diary_and_the_watchlist()
+    {
+        var app = await OpenAsync("/movies?page=3");
+        app.WaitForAssertion(() =>
+            Assert.Equal(["cinema", "horror", "weekend"], TagButtons(app).Select(button => button.TextContent.Trim())));
+
+        Button(app, "tag-filter-label", "weekend").Click();
+        Assert.Equal("/movies?tag=weekend", CurrentUrl);
+
+        Button(app, "tag-filter-label", "horror").Click();
+        Assert.Equal("/movies?tag=horror&tag=weekend", CurrentUrl);
+
+        Button(app, "tag-match-label", "All of them").Click();
+        Assert.Equal("/movies?tag=horror&tag=weekend&tagMatch=all", CurrentUrl);
+        app.WaitForAssertion(() => Assert.Equal(
+            "?tag=horror&tag=weekend&tagMatch=all&sort=title&page=1&pageSize=24",
+            Backend.Last(HttpMethod.Get, "/api/movies").Query));
+
+        Button(app, "tag-filter-label", "horror").Click();
+        Assert.Equal("/movies?tagMatch=all&tag=weekend", CurrentUrl);
+    }
+
+    [Fact]
+    public async Task The_tag_filter_offers_the_tags_that_could_be_loaded()
+    {
+        Backend.Problem(HttpMethod.Get, "/api/diary-entries/tags", HttpStatusCode.InternalServerError, "Down");
+
+        var app = await OpenAsync("/movies");
+
+        app.WaitForAssertion(() =>
+            Assert.Equal(["cinema", "weekend"], TagButtons(app).Select(button => button.TextContent.Trim())));
+    }
+
+    [Fact]
+    public async Task The_movies_are_loaded_once_for_the_same_tags()
+    {
+        var app = await OpenAsync("/movies?tag=horror");
+
+        Navigation.NavigateTo("/movies?tag=%20Horror");
+
+        app.WaitForAssertion(() => Assert.Equal("/movies?tag=%20Horror", CurrentUrl));
+        Assert.Single(Backend.Sent(HttpMethod.Get, "/api/movies"));
+    }
+
     [Fact]
     public async Task The_rating_range_of_the_URL_is_shown_and_cannot_be_reversed()
     {
@@ -152,6 +206,7 @@ public class MovieListTests : AppTest
     }
 
     [Theory]
+    [InlineData("/movies?tag=cinema")]
     [InlineData("/movies?watched=true")]
     [InlineData("/movies?watched=false")]
     [InlineData("/movies?yearFrom=1990")]
