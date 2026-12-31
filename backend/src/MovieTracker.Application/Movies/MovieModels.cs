@@ -48,6 +48,8 @@ public enum MovieSort
 
 /// <param name="Search">Full-text search in title and original title.</param>
 /// <param name="Year">Release year.</param>
+/// <param name="YearFrom">Movies released in this year or later. Movies without a release date do not match.</param>
+/// <param name="YearTo">Movies released in this year or earlier. Movies without a release date do not match.</param>
 /// <param name="RatingFrom">Movies whose latest rating is at least this. Movies without a rating do not match.</param>
 /// <param name="RatingTo">Movies whose latest rating is at most this. Movies without a rating do not match.</param>
 public sealed record MovieListQuery(
@@ -58,7 +60,9 @@ public sealed record MovieListQuery(
     int Page,
     int PageSize,
     Rating? RatingFrom = null,
-    Rating? RatingTo = null);
+    Rating? RatingTo = null,
+    int? YearFrom = null,
+    int? YearTo = null);
 
 /// <summary>
 /// One search hit: either one of the user's manually added movies (<see cref="MovieId"/> set, no <see cref="TmdbId"/>)
