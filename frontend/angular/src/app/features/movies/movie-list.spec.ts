@@ -160,6 +160,33 @@ describe('Movie list filters', () => {
     expect(page().querySelector('.notification button')).not.toBeNull(); // Clears the filters.
   });
 
+  it('shows the tags on the cards, with those of the filter highlighted', async () => {
+    const movie = {
+      id: 'm1',
+      title: 'Alien',
+      releaseDate: null,
+      posterUrl: null,
+      genres: [],
+      latestRating: null,
+      watchCount: 0,
+      onWatchlist: false,
+      tags: ['cinema', 'date night'],
+    };
+    await harness.navigateByUrl('/movies?tag=date%20night', MovieList);
+    answerChoices();
+    http
+      .expectOne('/api/movies?tag=date%20night&sort=title&page=1&pageSize=24')
+      .flush({ ...EMPTY, items: [movie, { ...movie, id: 'm2', tags: [] }], totalCount: 2 });
+    await harness.fixture.whenStable();
+
+    const cards = page().querySelectorAll('a.card');
+    const texts = (selector: string) =>
+      Array.from(cards[0].querySelectorAll(selector)).map((tag) => tag.textContent!.trim());
+    expect(texts('.card-tags .tag')).toEqual(['cinema', 'date night']);
+    expect(texts('.card-tags .is-info')).toEqual(['date night']);
+    expect(cards[1].querySelector('.card-tags')).toBeNull();
+  });
+
   it('offers the tags that could be loaded', async () => {
     await harness.navigateByUrl('/movies', MovieList);
     http.expectOne('/api/genres').flush([]);
