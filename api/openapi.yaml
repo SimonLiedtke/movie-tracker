@@ -709,7 +709,7 @@ paths:
       operationId: getStatistics
       summary: What the user's diary adds up to
       description: |
-        The user's own totals, their viewings per month of this year so far, how often they gave each
+        The user's own totals, their viewings per month of this year, how often they gave each
         rating, and the genres and tags of what they watched. Counted over their own viewings only.
       responses:
         '200':
@@ -730,8 +730,8 @@ paths:
         - name: period
           in: query
           description: |
-            `thisYear` (from January to this month), `allTime` (from the month of the first viewing in
-            the diary to this one) or a year, e.g. `2025`. Months that have not begun yet are left out.
+            `thisYear`, a year, e.g. `2025`, or `allTime`, which adds up each month over all years: its January
+            is the sum of every January in the diary. The answer always has twelve months.
           schema:
             type: string
             pattern: '^(thisYear|allTime|[1-9][0-9]{3})$'
@@ -741,7 +741,7 @@ paths:
         - $ref: '#/components/parameters/TagMatch'
       responses:
         '200':
-          description: The months of the period, oldest first, including the ones without a viewing
+          description: The twelve months, January first, including the ones without a viewing
           content:
             application/json:
               schema:
@@ -1217,7 +1217,7 @@ components:
         totals: { $ref: '#/components/schemas/ViewingTotals' }
         viewingsPerMonth:
           type: array
-          description: The months of this year so far, oldest first, including the ones without a viewing.
+          description: The twelve months of this year, January first, including the ones without a viewing.
           items: { $ref: '#/components/schemas/MonthlyViewings' }
         ratings:
           type: array
@@ -1320,12 +1320,17 @@ components:
 
     MonthlyViewings:
       type: object
-      required: [month, viewings]
+      required: [year, month, viewings]
       properties:
+        year:
+          type: integer
+          nullable: true
+          description: The year of the month. Null if the viewings are those of this month in all years.
         month:
-          type: string
-          format: date
-          description: The first day of the month, since a month has no date of its own.
+          type: integer
+          minimum: 1
+          maximum: 12
+          description: From 1 (January) to 12 (December).
         viewings: { type: integer }
 
     RatingCount:
