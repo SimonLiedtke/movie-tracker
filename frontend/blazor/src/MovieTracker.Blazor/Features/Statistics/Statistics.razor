@@ -357,7 +357,7 @@
     /// is the default, so it needs no parameter.
     /// </summary>
     private static string? ParsePeriod(string? value) =>
-        value == AllTime || (value is { Length: 4 } && value[0] != '0' && value.All(char.IsAsciiDigit)) ? value : null;
+        value == AllTime || value is { Length: 4 } && value[0] != '0' && value.All(char.IsAsciiDigit) ? value : null;
 
     /// <summary>
     /// The years the diary covers, newest first, without this one: "This year" stands for it. The selected one is
