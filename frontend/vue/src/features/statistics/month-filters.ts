@@ -1,4 +1,4 @@
-import type { MonthsPeriod, Statistics } from '../../core/api/models';
+import type { MonthlyViewings, MonthsPeriod, Statistics } from '../../core/api/models';
 
 /** The period of a URL. Anything else is dropped: the API answers 400 for a value it does not know. */
 export function parsePeriod(value: string | null | undefined): MonthsPeriod | undefined {
@@ -24,9 +24,18 @@ export function yearOptions(
     }
   }
   // The year of the server, which decides what "this year" is.
-  years.delete(viewingsPerMonth[0]?.month.slice(0, 4));
+  years.delete(String(viewingsPerMonth[0]?.year));
   if (selected && selected !== 'allTime' && selected !== 'thisYear') {
     years.add(selected);
   }
   return [...years].sort().reverse();
+}
+
+/** The name of a month, e.g. "November 2026", or only "November" if it stands for that month in all years. */
+export function monthLabel({ year, month }: MonthlyViewings): string {
+  // Any year will do for the name alone.
+  return new Date(year ?? 2000, month - 1, 1).toLocaleDateString('en-US', {
+    month: 'long',
+    year: year === null ? undefined : 'numeric',
+  });
 }

@@ -8,11 +8,9 @@ import { useFakeBackend } from '../../test/fake-backend';
 import { mountRoute } from '../../test/services';
 import Statistics from './Statistics.vue';
 
-const months = (...viewings: number[]): StatisticsData['viewingsPerMonth'] =>
-  viewings.map((count, index) => ({
-    month: `2026-${String(index + 1).padStart(2, '0')}-01`,
-    viewings: count,
-  }));
+const monthsOf = (year: number | null, ...viewings: number[]): StatisticsData['viewingsPerMonth'] =>
+  viewings.map((count, index) => ({ year, month: index + 1, viewings: count }));
+const months = (...viewings: number[]) => monthsOf(2026, ...viewings);
 
 /** Every rating from half a star to five, so the chart always has its ten bars. */
 const ratings = (given: Record<number, number> = {}): StatisticsData['ratings'] =>
@@ -183,8 +181,12 @@ describe('Statistics', () => {
     ]);
 
     await period(page).setValue('allTime');
-    await answerMonths('?period=allTime', 5);
+    await flushPromises();
+    backend.expectOne(MONTHS_URL + '?period=allTime').flush(monthsOf(null, 5));
+    await flushPromises();
     expect(bars(page, 'months')).toEqual([{ value: '5', max: '5' }]);
+    // The month of all years, so it says none.
+    expect(find(page, 'months').find('span').text()).toBe('January');
 
     // The statistics have the months of this year already, so nothing is requested.
     await period(page).setValue('');

@@ -299,12 +299,14 @@ export interface ViewingTotals {
 }
 
 export interface MonthlyViewings {
-  /** The first day of the month, since a month has no date of its own. */
-  month: string;
+  /** Null if the viewings are those of this month in all years. */
+  year: number | null;
+  /** From 1 (January) to 12 (December). */
+  month: number;
   viewings: number;
 }
 
-/** This year up to this month, everything since the first viewing, or a year ("2025"). */
+/** This year, a year ("2025"), or each month added up over all years. */
 export type MonthsPeriod = 'thisYear' | 'allTime' | `${number}`;
 
 export interface MonthlyViewingsQuery {
@@ -354,7 +356,7 @@ export interface RuntimeViewings {
 /** What the user's diary adds up to. */
 export interface Statistics {
   totals: ViewingTotals;
-  /** The months of this year so far, oldest first, including the ones without a viewing. */
+  /** The twelve months of this year, January first, including the ones without a viewing. */
   viewingsPerMonth: MonthlyViewings[];
   /** How often each rating was given, from half a star to five, lowest first. */
   ratings: RatingCount[];

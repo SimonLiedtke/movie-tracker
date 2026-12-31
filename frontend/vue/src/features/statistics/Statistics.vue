@@ -10,13 +10,13 @@ import type {
   Statistics,
   TagMatch,
 } from '../../core/api/models';
-import { formatDate, formatMonth } from '../../shared/dates';
+import { formatDate } from '../../shared/dates';
 import ErrorNotification from '../../shared/ErrorNotification.vue';
 import { mergeQuery } from '../../shared/query';
 import { formatRating } from '../../shared/rating-format';
 import TagFilter from '../../shared/TagFilter.vue';
 import { filterTags } from '../../shared/tags';
-import { parsePeriod, yearOptions } from './month-filters';
+import { monthLabel, parsePeriod, yearOptions } from './month-filters';
 
 /** How many tags are shown at first: enough to see a habit, few enough to read. */
 const TOP_TAGS = 10;
@@ -237,7 +237,7 @@ onMounted(async () => {
         <div data-test="months" :aria-busy="loadingMonths">
           <div v-for="month in months" :key="month.month" class="mb-3">
             <div class="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-              <span>{{ formatMonth(month.month) }}</span>
+              <span>{{ monthLabel(month) }}</span>
               <span>{{ month.viewings }}</span>
             </div>
             <progress class="progress is-small is-link" :value="month.viewings" :max="mostPerMonth">
