@@ -13,44 +13,37 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
     /// </summary>
     private static readonly (int From, int? To)[] RuntimeBands = [(0, 90), (90, 120), (120, 150), (150, null)];
 
-    public async Task<StatisticsView> GetAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<StatisticsView> GetAsync(
+        Guid userId, StatisticsFilter filter, CancellationToken cancellationToken)
     {
-        var viewings = await statistics.ListViewingsAsync(userId, cancellationToken);
+        var diary = await statistics.ListViewingsAsync(userId, cancellationToken);
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        int? year = filter.Period switch
+        {
+            StatisticsPeriod.AllTime => null,
+            StatisticsPeriod.CalendarYear(var calendarYear) => calendarYear,
+            _ => today.Year,
+        };
+        var viewings = diary
+            .Where(viewing => (year is null || viewing.WatchedOn.Year == year) && HasTags(viewing, filter))
+            .ToList();
 
         return new StatisticsView(
-            Totals(viewings, today),
-            PerMonth(viewings, today.Year),
+            Totals(diary, today),
+            PerTag(diary).Select(tag => tag.Tag).ToList(),
+            today.Year,
+            PerMonth(viewings, year),
             PerRating(viewings),
             PerGenre(viewings),
             viewings.Count(viewing => viewing.GenreNames.Count == 0),
             PerDecade(viewings),
             viewings.Count(viewing => viewing.ReleaseYear is null),
             PerRuntime(viewings),
+            viewings.Count(viewing => viewing.RuntimeMinutes is null),
             PerTag(viewings));
     }
 
-    /// <summary>
-    /// The viewings per month like <see cref="StatisticsView.ViewingsPerMonth"/>, but for the period and the tags of
-    /// the filter. They decide what is counted, not which months there are: a month without a match is a zero.
-    /// </summary>
-    public async Task<IReadOnlyList<MonthlyViewings>> GetViewingsPerMonthAsync(
-        Guid userId, MonthlyViewingsFilter filter, CancellationToken cancellationToken)
-    {
-        var viewings = await statistics.ListViewingsAsync(userId, cancellationToken);
-        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
-
-        return PerMonth(
-            viewings.Where(viewing => HasTags(viewing, filter)),
-            filter.Period switch
-            {
-                MonthsPeriod.AllTime => null,
-                MonthsPeriod.CalendarYear(var year) => year,
-                _ => today.Year,
-            });
-    }
-
-    private static bool HasTags(ViewingFact viewing, MonthlyViewingsFilter filter) =>
+    private static bool HasTags(ViewingFact viewing, StatisticsFilter filter) =>
         filter.Tags.Count == 0
         || (filter.TagMatch == TagMatch.All
             ? filter.Tags.All(viewing.Tags.Contains)
@@ -78,11 +71,10 @@ public sealed class StatisticsService(IStatisticsRepository statistics, TimeProv
     }
 
     /// <summary>January to December, including the months nothing was watched in: a gap is part of the picture.</summary>
-    /// <param name="year">The year to count. Null: each month is the sum of that month in all years.</param>
-    private static IReadOnlyList<MonthlyViewings> PerMonth(IEnumerable<ViewingFact> viewings, int? year)
+    /// <param name="year">The year the viewings are of. Null: each month is the sum of that month in all years.</param>
+    private static IReadOnlyList<MonthlyViewings> PerMonth(IReadOnlyList<ViewingFact> viewings, int? year)
     {
         var counts = viewings
-            .Where(viewing => year is null || viewing.WatchedOn.Year == year)
             .GroupBy(viewing => viewing.WatchedOn.Month)
             .ToDictionary(group => group.Key, group => group.Count());
 

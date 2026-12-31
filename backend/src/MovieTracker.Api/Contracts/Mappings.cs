@@ -116,7 +116,11 @@ internal static class Mappings
 
     public static StatisticsResponse ToResponse(this StatisticsView statistics) => new(
         statistics.Totals.ToResponse(),
-        statistics.ViewingsPerMonth.Select(month => month.ToResponse()).ToList(),
+        statistics.AllTags,
+        statistics.ThisYear,
+        statistics.ViewingsPerMonth
+            .Select(month => new MonthlyViewingsResponse(month.Year, month.Month, month.Viewings))
+            .ToList(),
         statistics.Ratings.Select(rating => new RatingCountResponse(rating.Rating.HalfStars, rating.Viewings)).ToList(),
         statistics.Genres
             .Select(genre => new GenreStatisticsResponse(genre.Name, genre.Viewings, genre.AverageHalfStars))
@@ -127,9 +131,8 @@ internal static class Mappings
         statistics.Runtimes
             .Select(runtime => new RuntimeViewingsResponse(runtime.FromMinutes, runtime.ToMinutes, runtime.Viewings))
             .ToList(),
+        statistics.ViewingsWithoutRuntime,
         statistics.Tags.Select(tag => new TagStatisticsResponse(tag.Tag, tag.Viewings, tag.AverageHalfStars)).ToList());
-
-    public static MonthlyViewingsResponse ToResponse(this MonthlyViewings month) => new(month.Year, month.Month, month.Viewings);
 
     private static ViewingTotalsResponse ToResponse(this ViewingTotals totals) => new(
         totals.Viewings,
